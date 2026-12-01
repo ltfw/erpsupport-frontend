@@ -384,6 +384,14 @@ const EvaluasiAR = () => {
                 </CCol>
               </CRow>
 
+              <CRow>
+                <CCol xs={12} sm={6}>
+                  <div className="text-muted small">
+                    * Nilai Saldo Awal Dan Penjualan adalah Nilai Nett + PPn
+                  </div>
+                </CCol>
+              </CRow>
+
               <div className="table-responsive">
                 <CTable hover striped bordered small>
                   <CTableHead>

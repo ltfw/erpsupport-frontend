@@ -24,8 +24,10 @@ import {
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import axios from 'axios'
+import { toast, ToastContainer } from 'react-toastify'
+import 'react-toastify/dist/ReactToastify.css'
 import CIcon from '@coreui/icons-react'
-import { cilPrint, cilSpreadsheet } from '@coreui/icons'
+import { cilPencil, cilPrint, cilSpreadsheet } from '@coreui/icons'
 import { useReactToPrint } from 'react-to-print'
 import Pagination from '../../components/Pagination'
 import { formatRupiah } from '../../utils/Number'
@@ -40,6 +42,8 @@ import DatePicker from '../base/datepicker/DatePicker'
 import SalesInvoicePrint, { PEMBULATAN, SALES_INVOICE_PAGE_STYLE } from './SalesInvoicePrint'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
+
+const TAX_TRANSACTION_CODES = ['02', '04']
 
 const EXPORT_COLUMNS = [
   { key: 'NoBukti', header: 'No Faktur', width: 22 },
@@ -74,6 +78,11 @@ const SalesInvoice = () => {
   const [endDate, setEndDate] = useState(getLastDayOfMonthFormatted())
 
   const userData = JSON.parse(localStorage.getItem('user'))
+  const canEditTaxCode = ['FAS', 'ADM'].includes(userData?.UserRoleCode)
+
+  const [taxCodeItem, setTaxCodeItem] = useState(null)
+  const [newTaxCode, setNewTaxCode] = useState('')
+  const [savingTaxCode, setSavingTaxCode] = useState(false)
 
   const printRef = useRef(null)
   const printPending = useRef(false)
@@ -110,6 +119,40 @@ const SalesInvoice = () => {
       alert(err.response?.data?.error || 'Gagal memuat data cetak invoice')
     } finally {
       setPrintingId(null)
+    }
+  }
+
+  const openTaxCodeModal = (item) => {
+    setTaxCodeItem(item)
+    setNewTaxCode('')
+  }
+
+  const saveTaxCode = async () => {
+    setSavingTaxCode(true)
+    try {
+      const year = (taxCodeItem.TglFaktur || '').slice(0, 4)
+      await axios.patch(
+        `${ENDPOINT_URL}tools/salesinvoice/${taxCodeItem.SalesInvoiceHeaderId}/taxcode?year=${year}`,
+        { taxTransactionCode: newTaxCode },
+      )
+      setData((rows) =>
+        rows.map((row) =>
+          row.SalesInvoiceHeaderId === taxCodeItem.SalesInvoiceHeaderId
+            ? { ...row, TaxTransactionCode: newTaxCode }
+            : row,
+        ),
+      )
+      toast.success(
+        `Kode pajak ${taxCodeItem.NoBukti} berhasil diubah dari ${taxCodeItem.TaxTransactionCode || '-'} menjadi ${newTaxCode}`,
+      )
+      setTaxCodeItem(null)
+    } catch (err) {
+      console.error('Error updating tax transaction code:', err)
+      toast.error(
+        `Gagal mengubah kode pajak ${taxCodeItem.NoBukti}: ${err.response?.data?.error || err.message}`,
+      )
+    } finally {
+      setSavingTaxCode(false)
     }
   }
 
@@ -235,6 +278,7 @@ const SalesInvoice = () => {
 
   return (
     <CRow>
+      <ToastContainer />
       <CCol xs>
         <CCard className="mb-4">
           <CCardHeader>
@@ -336,7 +380,7 @@ const SalesInvoice = () => {
                 {!loading &&
                   data.map((item, idx) => (
                     <CTableRow key={item.SalesInvoiceHeaderId}>
-                      <CTableDataCell>
+                      <CTableDataCell className="text-nowrap">
                         <CButton
                           color="primary"
                           variant="outline"
@@ -347,6 +391,18 @@ const SalesInvoice = () => {
                         >
                           <CIcon icon={cilPrint} />
                         </CButton>
+                        {canEditTaxCode && (
+                          <CButton
+                            color="danger"
+                            variant="outline"
+                            size="sm"
+                            className="ms-1"
+                            title={`Ubah kode pajak ${item.NoBukti}`}
+                            onClick={() => openTaxCodeModal(item)}
+                          >
+                            <CIcon icon={cilPencil} />
+                          </CButton>
+                        )}
                       </CTableDataCell>
                       <CTableDataCell>{idx + 1 + (page - 1) * perPage}</CTableDataCell>
                       <CTableDataCell className="text-nowrap">{item.NoBukti}</CTableDataCell>
@@ -415,6 +471,53 @@ const SalesInvoice = () => {
           </CButton>
           <CButton color="primary" onClick={() => printInvoice(pilihPembulatan, PEMBULATAN.ATAS)}>
             Pembulatan ke Atas
+          </CButton>
+        </CModalFooter>
+      </CModal>
+
+      <CModal
+        visible={!!taxCodeItem}
+        onClose={() => !savingTaxCode && setTaxCodeItem(null)}
+        alignment="center"
+      >
+        <CModalHeader>
+          <CModalTitle>Ubah Kode Pajak {taxCodeItem?.NoBukti}</CModalTitle>
+        </CModalHeader>
+        <CModalBody>
+          <p>
+            Kode pajak saat ini: <strong>{taxCodeItem?.TaxTransactionCode || '-'}</strong>
+          </p>
+          <CFormSelect
+            label="Kode pajak baru"
+            value={newTaxCode}
+            onChange={(e) => setNewTaxCode(e.target.value)}
+            disabled={savingTaxCode}
+          >
+            <option value="">Pilih kode pajak</option>
+            {TAX_TRANSACTION_CODES.map((code) => (
+              <option key={code} value={code} disabled={code === taxCodeItem?.TaxTransactionCode}>
+                {code}
+              </option>
+            ))}
+          </CFormSelect>
+          {newTaxCode && (
+            <div className="mt-3">
+              Kode pajak akan diubah dari <strong>{taxCodeItem?.TaxTransactionCode || '-'}</strong>{' '}
+              menjadi <strong>{newTaxCode}</strong>.
+            </div>
+          )}
+        </CModalBody>
+        <CModalFooter>
+          <CButton
+            color="secondary"
+            variant="outline"
+            onClick={() => setTaxCodeItem(null)}
+            disabled={savingTaxCode}
+          >
+            Batal
+          </CButton>
+          <CButton color="primary" onClick={saveTaxCode} disabled={!newTaxCode || savingTaxCode}>
+            {savingTaxCode ? 'Menyimpan...' : 'Simpan'}
           </CButton>
         </CModalFooter>
       </CModal>
