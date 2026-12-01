@@ -16,7 +16,12 @@ import {
   CDropdownMenu,
   CDropdownToggle,
   CFormSelect,
+  CNav,
+  CNavItem,
+  CNavLink,
   CRow,
+  CTabContent,
+  CTabPane,
 } from '@coreui/react'
 import { useNavigate } from 'react-router-dom'
 
@@ -30,6 +35,7 @@ import FilterReport from '../../modals/FilterReport'
 import BarangSelector from '../../modals/BarangSelector'
 import CabangSelector from '../../modals/CabangSelector'
 import SupplierSelector from '../../modals/SupplierSelector'
+import PenjualanSummarySubdist from './PenjualanSummarySubdist'
 import { getMonthDateRange, getRecentMonthOptions } from '../../../utils/Date'
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
@@ -46,6 +52,8 @@ const getRangeError = (start, end) => {
 
 const userData = JSON.parse(localStorage.getItem('user'))
 
+const SUBDIST_SUMMARY_ROLES = ['ADM', 'FAS']
+
 const Penjualan = () => {
   const formatThousand = (num) => {
     if (num == null) return ''
@@ -58,6 +66,10 @@ const Penjualan = () => {
   const [perPage, setPerPage] = useState(10)
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
+  const [activeTab, setActiveTab] = useState('detail')
+  const canViewSubdist = SUBDIST_SUMMARY_ROLES.includes(
+    JSON.parse(localStorage.getItem('user'))?.UserRoleCode,
+  )
 
   const [selectedBarang, setSelectedBarang] = useState([])
   const [selectedCabang, setSelectedCabang] = useState([])
@@ -944,23 +956,47 @@ const Penjualan = () => {
           <CCard className="mb-4">
             <CCardHeader>
               Data Sales
-              <CDropdown className="float-end">
-                <CDropdownToggle color="warning" size="sm">
-                  Export
-                </CDropdownToggle>
-                <CDropdownMenu>
-                  <CDropdownItem onClick={exportToExcel}>
-                    <CIcon icon={cilSpreadsheet} className="me-2" />
-                    Excel
-                  </CDropdownItem>
-                  <CDropdownItem onClick={exportToPDF}>
-                    <CIcon icon={cilPrint} className="me-2" />
-                    Pdf
-                  </CDropdownItem>
-                </CDropdownMenu>
-              </CDropdown>
+              {activeTab === 'detail' && (
+                <CDropdown className="float-end">
+                  <CDropdownToggle color="warning" size="sm">
+                    Export
+                  </CDropdownToggle>
+                  <CDropdownMenu>
+                    <CDropdownItem onClick={exportToExcel}>
+                      <CIcon icon={cilSpreadsheet} className="me-2" />
+                      Excel
+                    </CDropdownItem>
+                    <CDropdownItem onClick={exportToPDF}>
+                      <CIcon icon={cilPrint} className="me-2" />
+                      Pdf
+                    </CDropdownItem>
+                  </CDropdownMenu>
+                </CDropdown>
+              )}
             </CCardHeader>
             <CCardBody>
+              <CNav variant="tabs" className="mb-3">
+                <CNavItem>
+                  <CNavLink
+                    active={activeTab === 'detail'}
+                    onClick={() => setActiveTab('detail')}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    Detail
+                  </CNavLink>
+                </CNavItem>
+                {canViewSubdist && (
+                  <CNavItem>
+                    <CNavLink
+                      active={activeTab === 'subdist'}
+                      onClick={() => setActiveTab('subdist')}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      Summary per Subdist
+                    </CNavLink>
+                  </CNavItem>
+                )}
+              </CNav>
               <div className="mb-3">
                 <CRow>
                   <CCol xs={12} sm={2} className="d-grid">
@@ -1054,19 +1090,39 @@ const Penjualan = () => {
                 />
               </div>
 
-              <DataTable
-                dense
-                title="Sales List"
-                columns={column}
-                data={data}
-                progressPending={loading}
-                pagination
-                paginationServer
-                paginationTotalRows={totalRows}
-                onChangeRowsPerPage={handlePerRowsChange}
-                onChangePage={handlePageChange}
-                button
-              />
+              <CTabContent>
+                <CTabPane visible={activeTab === 'detail'}>
+                  <DataTable
+                    dense
+                    title="Sales List"
+                    columns={column}
+                    data={data}
+                    progressPending={loading}
+                    pagination
+                    paginationServer
+                    paginationTotalRows={totalRows}
+                    onChangeRowsPerPage={handlePerRowsChange}
+                    onChangePage={handlePageChange}
+                    button
+                  />
+                </CTabPane>
+                {canViewSubdist && (
+                  <CTabPane visible={activeTab === 'subdist'}>
+                    <PenjualanSummarySubdist
+                      active={activeTab === 'subdist'}
+                      rangeError={rangeError}
+                      filters={{
+                        cabang: selectedCabang,
+                        supplier: selectedSupplier,
+                        barang: selectedBarang,
+                        search,
+                        startDate,
+                        endDate,
+                      }}
+                    />
+                  </CTabPane>
+                )}
+              </CTabContent>
             </CCardBody>
           </CCard>
         </CCol>
