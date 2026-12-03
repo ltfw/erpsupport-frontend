@@ -36,6 +36,7 @@ import BarangSelector from '../../modals/BarangSelector'
 import CabangSelector from '../../modals/CabangSelector'
 import SupplierSelector from '../../modals/SupplierSelector'
 import PenjualanSummarySubdist from './PenjualanSummarySubdist'
+import PenjualanSummarySalesman from './PenjualanSummarySalesman'
 import { getMonthDateRange, getRecentMonthOptions } from '../../../utils/Date'
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
@@ -943,6 +944,15 @@ const Penjualan = () => {
     }
   }
 
+  const summaryFilters = {
+    cabang: selectedCabang,
+    supplier: selectedSupplier,
+    barang: selectedBarang,
+    search,
+    startDate,
+    endDate,
+  }
+
   return (
     <>
       {/* <FilterReport
@@ -996,6 +1006,15 @@ const Penjualan = () => {
                     </CNavLink>
                   </CNavItem>
                 )}
+                <CNavItem>
+                  <CNavLink
+                    active={activeTab === 'salesman'}
+                    onClick={() => setActiveTab('salesman')}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    Per Cabang Per Salesman
+                  </CNavLink>
+                </CNavItem>
               </CNav>
               <div className="mb-3">
                 <CRow>
@@ -1111,17 +1130,17 @@ const Penjualan = () => {
                     <PenjualanSummarySubdist
                       active={activeTab === 'subdist'}
                       rangeError={rangeError}
-                      filters={{
-                        cabang: selectedCabang,
-                        supplier: selectedSupplier,
-                        barang: selectedBarang,
-                        search,
-                        startDate,
-                        endDate,
-                      }}
+                      filters={summaryFilters}
                     />
                   </CTabPane>
                 )}
+                <CTabPane visible={activeTab === 'salesman'}>
+                  <PenjualanSummarySalesman
+                    active={activeTab === 'salesman'}
+                    rangeError={rangeError}
+                    filters={summaryFilters}
+                  />
+                </CTabPane>
               </CTabContent>
             </CCardBody>
           </CCard>
