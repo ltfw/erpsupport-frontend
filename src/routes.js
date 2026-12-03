@@ -22,6 +22,7 @@ const KonfirmasiHutang = React.lazy(() => import('./views/hutang/KonfirmasiHutan
 const KonfirmasiHutangPrint = React.lazy(() => import('./views/hutang/KonfirmasiHutangPrint'))
 const ImportVA = React.lazy(() => import('./views/tools/ImportVA'))
 const SalesInvoice = React.lazy(() => import('./views/tools/SalesInvoice'))
+const ExpiredDate = React.lazy(() => import('./views/tools/ExpiredDate'))
 const OutstandingSJ = React.lazy(() => import('./views/laporan/penjualan/OutstandingSJ'))
 const OutstandingDT = React.lazy(() => import('./views/laporan/penjualan/OutstandingDT'))
 const PenyaluranMasuk = React.lazy(() => import('./views/laporan/alkes/PenyaluranMasuk'))
@@ -186,6 +187,15 @@ const routes = [
     element: (
       <ProtectedRoute>
         <SalesInvoice />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: '/tools/expireddate',
+    name: 'Ubah Expired Date',
+    element: (
+      <ProtectedRoute>
+        <ExpiredDate />
       </ProtectedRoute>
     ),
   },
