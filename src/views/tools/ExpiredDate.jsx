@@ -24,7 +24,7 @@ import {
   CTableRow,
 } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
-import { cilCalendar } from '@coreui/icons'
+import { cilCalendar, cilClone } from '@coreui/icons'
 import axios from 'axios'
 import { toast, ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
@@ -58,6 +58,10 @@ const ExpiredDate = () => {
   const [selectedBatchKey, setSelectedBatchKey] = useState('')
   const [selectedEd, setSelectedEd] = useState('')
   const [saving, setSaving] = useState(false)
+
+  const [doubleOpen, setDoubleOpen] = useState(false)
+  const [doubleRows, setDoubleRows] = useState([])
+  const [loadingDouble, setLoadingDouble] = useState(false)
 
   const canEdit = JSON.parse(localStorage.getItem('user'))?.UserRoleCode === 'ADM'
   const searchReady = debouncedSearch.length >= MIN_SEARCH_LENGTH
@@ -127,6 +131,24 @@ const ExpiredDate = () => {
     }
   }
 
+  const openDoubleModal = async () => {
+    setDoubleOpen(true)
+    setDoubleRows([])
+    setLoadingDouble(true)
+    try {
+      const response = await axios.get(`${ENDPOINT_URL}tools/expireddate/double`)
+      setDoubleRows(response.data.data)
+    } catch (err) {
+      console.error('Error fetching double expired dates:', err)
+      toast.error(err.response?.data?.error || 'Gagal memuat data double ED')
+      setDoubleOpen(false)
+    } finally {
+      setLoadingDouble(false)
+    }
+  }
+
+  const doubleBatchCount = new Set(doubleRows.map(batchKey)).size
+
   const selectedBatch = batches.find((b) => batchKey(b) === selectedBatchKey)
   const singleEd = selectedBatch?.expiredDates.length === 1
   const changedCount =
@@ -188,13 +210,19 @@ const ExpiredDate = () => {
                   <option value="1000">All</option>
                 </CFormSelect>
               </CCol>
-              <CCol xs={12} sm={canEdit ? 9 : 11}>
+              <CCol xs={12} sm={canEdit ? 7 : 9}>
                 <CFormInput
                   type="text"
                   placeholder="Cari kode barang, nama barang, atau batch number..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
+              </CCol>
+              <CCol xs={12} sm={2} className="d-grid">
+                <CButton color="warning" onClick={openDoubleModal} disabled={loadingDouble}>
+                  <CIcon icon={cilClone} className="me-2" />
+                  Cek Double ED
+                </CButton>
               </CCol>
               {canEdit && (
                 <CCol xs={12} sm={2} className="d-grid">
@@ -272,6 +300,73 @@ const ExpiredDate = () => {
           </CCardBody>
         </CCard>
       </CCol>
+
+      <CModal
+        visible={doubleOpen}
+        onClose={() => setDoubleOpen(false)}
+        alignment="center"
+        size="xl"
+        scrollable
+      >
+        <CModalHeader>
+          <CModalTitle>Cek Double ED</CModalTitle>
+        </CModalHeader>
+        <CModalBody>
+          {loadingDouble && (
+            <div className="text-center">
+              <CSpinner size="sm" className="me-2" />
+              Memuat data...
+            </div>
+          )}
+          {!loadingDouble && doubleRows.length === 0 && (
+            <CAlert color="success" className="mb-0">
+              Tidak ada batch dengan ED lebih dari satu.
+            </CAlert>
+          )}
+          {!loadingDouble && doubleRows.length > 0 && (
+            <>
+              <div className="mb-2">
+                {doubleBatchCount} batch punya ED lebih dari satu. Klik baris untuk menampilkan
+                transaksi batch tersebut.
+              </div>
+              <CTable hover bordered responsive small className="mb-0">
+                <CTableHead>
+                  <CTableRow>
+                    <CTableHeaderCell>Kode Item</CTableHeaderCell>
+                    <CTableHeaderCell>Nama Barang</CTableHeaderCell>
+                    <CTableHeaderCell>Batch Number</CTableHeaderCell>
+                    <CTableHeaderCell>Tgl Expired</CTableHeaderCell>
+                  </CTableRow>
+                </CTableHead>
+                <CTableBody>
+                  {doubleRows.map((row) => (
+                    <CTableRow
+                      key={`${batchKey(row)}|${row.TglExpired ?? ''}`}
+                      role="button"
+                      onClick={() => {
+                        setSearch(row.BatchNumber)
+                        setDoubleOpen(false)
+                      }}
+                    >
+                      <CTableDataCell className="text-nowrap">{row.KodeItem}</CTableDataCell>
+                      <CTableDataCell>{row.NamaBarang}</CTableDataCell>
+                      <CTableDataCell className="text-nowrap">{row.BatchNumber}</CTableDataCell>
+                      <CTableDataCell className="text-nowrap">
+                        {formatEd(row.TglExpired)}
+                      </CTableDataCell>
+                    </CTableRow>
+                  ))}
+                </CTableBody>
+              </CTable>
+            </>
+          )}
+        </CModalBody>
+        <CModalFooter>
+          <CButton color="secondary" variant="outline" onClick={() => setDoubleOpen(false)}>
+            Tutup
+          </CButton>
+        </CModalFooter>
+      </CModal>
 
       <CModal
         visible={modalOpen}
