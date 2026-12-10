@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import pdfMake from 'pdfmake/build/pdfmake'
 import 'pdfmake/build/vfs_fonts'
 import {
@@ -53,6 +53,11 @@ const PNL = () => {
   const [previousYear, setPreviousYear] = useState(new Date().getFullYear() - 1)
   const [selectedCabangs, setSelectedCabangs] = useState([])
   const [activeTab, setActiveTab] = useState('detail')
+  const latestRequest = useRef(0)
+
+  // Detail V2 = Detail dengan Beban Operasional (601099-602199) dirinci per akun
+  const isDetailV2 = activeTab === 'detailv2'
+  const reportName = isDetailV2 ? 'Laporan PNL Detail V2' : 'Laporan PNL'
 
   const userData = JSON.parse(localStorage.getItem('user'))
 
@@ -61,7 +66,7 @@ const PNL = () => {
       name: 'No',
       selector: (row, index) => (page - 1) * perPage + index + 1,
       sortable: true,
-      width: '4%',
+      width: '5%',
     },
     {
       name: 'Code',
@@ -150,38 +155,48 @@ const PNL = () => {
   ]
 
   // ---- API call ----
-  const fetchPNL = useCallback(async (page, perPage, month, yearNow, yearPrev, cabangs = []) => {
-    const params = new URLSearchParams()
-    params.append('page', page)
-    params.append('per_page', perPage)
-    params.append('bulan', month)
-    params.append('tahun_now', yearNow)
-    params.append('tahun_prev', yearPrev)
-    if (cabangs && cabangs.length > 0) {
-      params.append('cabang', cabangs.join(','))
-    }
+  const fetchPNL = useCallback(
+    async (page, perPage, month, yearNow, yearPrev, cabangs = []) => {
+      const params = new URLSearchParams()
+      params.append('page', page)
+      params.append('per_page', perPage)
+      params.append('bulan', month)
+      params.append('tahun_now', yearNow)
+      params.append('tahun_prev', yearPrev)
+      if (cabangs && cabangs.length > 0) {
+        params.append('cabang', cabangs.join(','))
+      }
+      if (isDetailV2) {
+        params.append('breakdown_beban', '1')
+      }
 
-    const response = await axios.get(`${ENDPOINT_URL}pnl/report?${params.toString()}`)
-    return {
-      data: response.data.data,
-      total: response.data.pagination.total,
-    }
-  }, [])
+      const response = await axios.get(`${ENDPOINT_URL}pnl/report?${params.toString()}`)
+      return {
+        data: response.data.data,
+        total: response.data.pagination.total,
+      }
+    },
+    [isDetailV2],
+  )
 
   const loadDataPNL = useCallback(
     async (page, perPage, month, yearNow, yearPrev, cabangs = []) => {
+      // abaikan respons lama bila tab/filter sudah berganti sebelum data diterima
+      const requestId = ++latestRequest.current
       setLoading(true)
       setPage(page)
       try {
         const fetchData = await fetchPNL(page, perPage, month, yearNow, yearPrev, cabangs)
+        if (requestId !== latestRequest.current) return
         setData(fetchData.data)
         setTotalRows(fetchData.total)
       } catch (error) {
         console.error('Error loading PNL data:', error)
+        if (requestId !== latestRequest.current) return
         setData([])
         setTotalRows(0)
       } finally {
-        setLoading(false)
+        if (requestId === latestRequest.current) setLoading(false)
       }
     },
     [fetchPNL],
@@ -193,6 +208,11 @@ const PNL = () => {
   }, [page, perPage, currentMonth, currentYear, previousYear, selectedCabangs, loadDataPNL])
 
   // ---- Handlers ----
+  const handleTabChange = (tab) => {
+    setActiveTab(tab)
+    setPage(1)
+  }
+
   const handlePageChange = (newPage) => {
     setPage(newPage)
   }
@@ -333,7 +353,7 @@ const PNL = () => {
 
       // Generate and save
       const buffer = await workbook.xlsx.writeBuffer()
-      saveAs(new Blob([buffer]), `Laporan PNL ${monthName} ${currentYear}.xlsx`)
+      saveAs(new Blob([buffer]), `${reportName} ${monthName} ${currentYear}.xlsx`)
     } catch (error) {
       alert('Gagal mengunduh data!')
       console.error('Error exporting to Excel:', error)
@@ -507,7 +527,7 @@ const PNL = () => {
         pageSize: 'A4',
       }
 
-      pdfMake.createPdf(docDefinition).download(`Laporan PNL ${monthName} ${currentYear}.pdf`)
+      pdfMake.createPdf(docDefinition).download(`${reportName} ${monthName} ${currentYear}.pdf`)
     } catch (error) {
       alert('Gagal mengunduh PDF!')
       console.error('Error exporting to PDF:', error)
@@ -522,7 +542,7 @@ const PNL = () => {
         <CCard className="mb-4">
           <CCardHeader>
             Laporan PNL (Profit & Loss)
-            {activeTab === 'detail' && (
+            {activeTab !== 'summary' && (
               <CDropdown className="float-end">
                 <CDropdownToggle color="warning" size="sm">
                   Export
@@ -543,18 +563,26 @@ const PNL = () => {
           <CCardBody>
             <CNav variant="tabs" className="mb-3">
               <CNavItem>
-                <CNavLink active={activeTab === 'detail'} onClick={() => setActiveTab('detail')}>
+                <CNavLink active={activeTab === 'detail'} onClick={() => handleTabChange('detail')}>
                   Detail
                 </CNavLink>
               </CNavItem>
               <CNavItem>
-                <CNavLink active={activeTab === 'summary'} onClick={() => setActiveTab('summary')}>
+                <CNavLink
+                  active={activeTab === 'summary'}
+                  onClick={() => handleTabChange('summary')}
+                >
                   Summary
+                </CNavLink>
+              </CNavItem>
+              <CNavItem>
+                <CNavLink active={isDetailV2} onClick={() => handleTabChange('detailv2')}>
+                  Detail V2
                 </CNavLink>
               </CNavItem>
             </CNav>
             <CTabContent>
-              <CTabPane visible={activeTab === 'detail'}>
+              <CTabPane visible={activeTab !== 'summary'}>
                 <div className="mb-3">
                   <CRow>
                     <CCol xs={12} sm={2}>
@@ -609,7 +637,8 @@ const PNL = () => {
                   columns={column}
                   data={data}
                   progressPending={loading}
-                  pagination
+                  // API selalu mengirim semua baris; rincian V2 melebihi satu halaman
+                  pagination={!isDetailV2}
                   paginationServer
                   paginationTotalRows={totalRows}
                   onChangeRowsPerPage={handlePerRowsChange}
