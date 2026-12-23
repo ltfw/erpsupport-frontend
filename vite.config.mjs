@@ -22,6 +22,12 @@ export default defineConfig(() => {
       postcss: {
         plugins: [autoprefixer({})],
       },
+      preprocessorOptions: {
+        scss: {
+          // Silence deprecation warnings coming from node_modules (e.g. @coreui/coreui)
+          quietDeps: true,
+        },
+      },
     },
     esbuild: {
       loader: 'jsx',
