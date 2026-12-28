@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
-import { CChartBar } from '@coreui/react-chartjs'
+import { CChartBar, CChartPie } from '@coreui/react-chartjs'
 import {
   CButton,
   CModal,
@@ -248,6 +248,127 @@ const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
       ) : (
         <div className="dash-chart">
           <CChartBar data={data} options={options} />
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+// Draws each slice's share inside the pie; slices under ~4% are left to the tooltip
+const pieSliceLabels = {
+  id: 'dashPieSliceLabels',
+  afterDatasetsDraw(chart) {
+    const meta = chart.getDatasetMeta(0)
+    const values = chart.data.datasets[0]?.data || []
+    const total = values.reduce((s, v) => s + (v > 0 ? v : 0), 0)
+    if (!meta || total <= 0) return
+    const { ctx } = chart
+    ctx.save()
+    ctx.font = "700 14px 'Nunito Sans', sans-serif"
+    ctx.fillStyle = '#fff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    meta.data.forEach((arc, i) => {
+      if (!chart.getDataVisibility(i)) return
+      const { x, y, startAngle, endAngle, outerRadius } = arc.getProps(
+        ['x', 'y', 'startAngle', 'endAngle', 'outerRadius'],
+        true,
+      )
+      const sweep = endAngle - startAngle
+      if (sweep < 0.25) return
+      const mid = (startAngle + endAngle) / 2
+      // A slice that fills the whole pie gets its label in the centre
+      const r = sweep > 6.2 ? 0 : outerRadius * 0.62
+      ctx.fillText(pct((values[i] / total) * 100, 1), x + Math.cos(mid) * r, y + Math.sin(mid) * r)
+    })
+    ctx.restore()
+  },
+}
+
+// Share of sales by tipe jual, for the chosen month or the year to that month
+const SalesMix = ({ trend, month, tokens }) => {
+  const [range, setRange] = useState('bulan')
+  const bulan = Number(month.slice(5))
+  const year = month.slice(0, 4)
+  const rows =
+    range === 'bulan'
+      ? trend.filter((t) => t.bulan === bulan)
+      : trend.filter((t) => t.bulan <= bulan)
+  const reguler = rows.reduce((s, t) => s + t.reguler, 0)
+  const eKatalog = rows.reduce((s, t) => s + t.eKatalog, 0)
+  const total = reguler + eKatalog
+  const slices = [
+    { key: 'reguler', label: 'Reguler', value: reguler, color: tokens.series1, swatch: 1 },
+    { key: 'ekatalog', label: 'E-Katalog', value: eKatalog, color: tokens.series2, swatch: 2 },
+  ]
+  const periodLabel =
+    range === 'bulan'
+      ? `${BULAN_PANJANG[bulan - 1]} ${year}`
+      : bulan === 1
+        ? `Januari ${year}`
+        : `Januari–${BULAN_PANJANG[bulan - 1]} ${year}`
+
+  const data = {
+    labels: slices.map((s) => s.label),
+    datasets: [
+      {
+        data: slices.map((s) => s.value),
+        backgroundColor: slices.map((s) => s.color),
+        borderColor: tokens.surface,
+        borderWidth: 2,
+        hoverOffset: 6,
+      },
+    ],
+  }
+
+  const options = {
+    maintainAspectRatio: false,
+    layout: { padding: 8 },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: (ctx) =>
+            `${ctx.label}: ${rupiahShort(ctx.parsed)} (${total > 0 ? pct((ctx.parsed / total) * 100) : '–'})`,
+        },
+      },
+    },
+  }
+
+  return (
+    <Panel
+      title="Tren penjualan per tipe jual"
+      note={`Porsi Reguler dan E-Katalog, ${periodLabel}`}
+      action={
+        <button
+          type="button"
+          className="dash-link"
+          onClick={() => setRange((v) => (v === 'bulan' ? 'tahun' : 'bulan'))}
+        >
+          {range === 'bulan' ? 'Lihat s.d. bulan ini' : 'Lihat bulan ini saja'}
+        </button>
+      }
+    >
+      {total <= 0 ? (
+        <p className="dash-empty">Belum ada penjualan di periode ini.</p>
+      ) : (
+        <div className="dash-mix">
+          <div className="dash-mix__chart">
+            <CChartPie data={data} options={options} plugins={[pieSliceLabels]} />
+          </div>
+          <ul className="dash-mix__legend">
+            {slices.map((s) => (
+              <li key={s.key}>
+                <span className={`dash-swatch dash-swatch--${s.swatch}`} aria-hidden="true" />
+                <span className="dash-mix__label">{s.label}</span>
+                <strong title={rupiahFull(s.value)}>{rupiahShort(s.value)}</strong>
+              </li>
+            ))}
+            <li className="dash-mix__total">
+              <span className="dash-mix__label">Total</span>
+              <strong title={rupiahFull(total)}>{rupiahShort(total)}</strong>
+            </li>
+          </ul>
         </div>
       )}
     </Panel>
@@ -708,28 +829,7 @@ const Dashboard = () => {
               tokens={tokens}
             />
 
-            {ar && (
-              <Panel
-                title="Umur piutang"
-                note={`Menurut hari lewat jatuh tempo, posisi ${formatTanggal(ar.asOf)}. ${count(ar.faktur)} faktur belum lunas.`}
-              >
-                <RankList
-                  rows={ar.aging.map((a) => ({ key: a.bucket, label: a.bucket, value: a.value }))}
-                  max={Math.max(...ar.aging.map((a) => a.value))}
-                  highlight={(r) => r.key === '> 90 hari' && r.value > 0}
-                  renderValue={(r) => (
-                    <>
-                      {rupiahShort(r.value)}
-                      <small>{ar.total > 0 ? pct((r.value / ar.total) * 100) : '–'}</small>
-                    </>
-                  )}
-                />
-                <p className="dash-foot">
-                  Total lewat jatuh tempo {rupiahShort(overdueAll)} (
-                  {ar.total > 0 ? pct((overdueAll / ar.total) * 100) : '0%'} dari piutang).
-                </p>
-              </Panel>
-            )}
+            <SalesMix trend={p.trend} month={data.period.month} tokens={tokens} />
 
             {data.scope.cabang.length !== 1 && (
               <Panel title="Penjualan per cabang" note={monthLabel}>
@@ -751,6 +851,29 @@ const Dashboard = () => {
                     )}
                   />
                 )}
+              </Panel>
+            )}
+
+            {ar && (
+              <Panel
+                title="Umur piutang"
+                note={`Menurut hari lewat jatuh tempo, posisi ${formatTanggal(ar.asOf)}. ${count(ar.faktur)} faktur belum lunas.`}
+              >
+                <RankList
+                  rows={ar.aging.map((a) => ({ key: a.bucket, label: a.bucket, value: a.value }))}
+                  max={Math.max(...ar.aging.map((a) => a.value))}
+                  highlight={(r) => r.key === '> 90 hari' && r.value > 0}
+                  renderValue={(r) => (
+                    <>
+                      {rupiahShort(r.value)}
+                      <small>{ar.total > 0 ? pct((r.value / ar.total) * 100) : '–'}</small>
+                    </>
+                  )}
+                />
+                <p className="dash-foot">
+                  Total lewat jatuh tempo {rupiahShort(overdueAll)} (
+                  {ar.total > 0 ? pct((overdueAll / ar.total) * 100) : '0%'} dari piutang).
+                </p>
               </Panel>
             )}
 
