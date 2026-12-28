@@ -11,6 +11,11 @@
   --dash-line: var(--cui-border-color, #dbe3e7);
   --dash-grid: rgba(21, 74, 99, 0.09);
   --dash-track: rgba(21, 74, 99, 0.07);
+  // Sequential blues for ranked cabang (largest darkest)
+  // Piutang Satoria Group row in the aging card
+  --dash-group: #7b52b9;
+  --dash-seq-start: #1b5784;
+  --dash-seq-end: #7cc3e6;
   --dash-pill-bg: #fff;
   --dash-pill-shadow: 0 1px 2px rgba(21, 74, 99, 0.12), 0 1px 6px rgba(21, 74, 99, 0.08);
   --dash-ease: cubic-bezier(0.4, 0, 0.2, 1);
@@ -26,6 +31,9 @@
   --dash-up: #4cc27f;
   --dash-grid: rgba(255, 255, 255, 0.08);
   --dash-track: rgba(255, 255, 255, 0.07);
+  --dash-group: #a585dc;
+  --dash-seq-start: #5cb0e0;
+  --dash-seq-end: #1f5a82;
   --dash-pill-bg: rgba(255, 255, 255, 0.14);
   --dash-pill-shadow: none;
 }
@@ -293,6 +301,7 @@
   --dash-line: var(--cui-border-color, #dbe3e7);
   --dash-text-secondary: var(--cui-secondary-color, #5b6e77);
   --dash-critical: #d03b3b;
+  --dash-up: #0a7d3c;
 }
 
 // Five cabang fit without scrolling; only scroll sideways on narrow screens
@@ -317,6 +326,93 @@
   tfoot td {
     border-bottom: 0;
     font-weight: 800;
+  }
+}
+
+.dash-outlet-form {
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--dash-line);
+  border-radius: 10px;
+}
+
+.dash-outlet-form__label {
+  display: block;
+  margin: 0 0 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--dash-text-secondary);
+}
+
+.dash-outlet-form__picked {
+  display: flex;
+  flex-direction: column;
+
+  small {
+    color: var(--dash-text-secondary);
+  }
+}
+
+.dash-outlet-form__invoices {
+  margin-top: 0.75rem;
+
+  .dash-outlet-form__search {
+    margin-bottom: 0.5rem;
+  }
+
+  .dash-table-wrap {
+    max-height: 280px;
+    margin-bottom: 0.75rem;
+  }
+
+  label {
+    cursor: pointer;
+  }
+}
+
+.dash-outlet-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+
+  > span {
+    margin-right: auto;
+    font-size: 0.8125rem;
+    color: var(--dash-text-secondary);
+  }
+}
+
+.dash-outlet-option {
+  display: flex;
+  flex-direction: column;
+
+  small {
+    opacity: 0.7;
+  }
+}
+
+.dash-check {
+  width: 2rem;
+}
+
+.dash-outlet-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--dash-line);
+  }
+
+  .dash-outlet__name {
+    flex: 1;
   }
 }
 
@@ -406,6 +502,21 @@
 
   &--2 {
     background: var(--dash-series-2);
+  }
+}
+
+.dash-note-sep {
+  margin: 0 0.5rem;
+  opacity: 0.5;
+}
+
+.dash-bars {
+  position: relative;
+  min-height: 160px;
+
+  > div {
+    position: relative;
+    height: 100%;
   }
 }
 
@@ -505,151 +616,119 @@
   }
 }
 
-/* Ranked bar lists (cabang, grup, aging) */
-.dash-rank {
+.dash-outlets {
   margin: 0;
   padding: 0;
   list-style: none;
-}
 
-.dash-rank__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.3rem 1rem;
-  padding: 0.5rem 0;
-
-  & + & {
+  > li + li {
     border-top: 1px solid var(--dash-line);
   }
 }
 
-.dash-rank__label {
-  overflow: hidden;
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.dash-outlet {
+  padding: 0.6rem 0;
 
-.dash-rank__value {
-  font-size: 0.875rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+  &[open] .dash-outlet__head::before {
+    transform: rotate(90deg);
+  }
 
-  small {
-    display: inline-block;
-    min-width: 3.5rem;
-    margin-left: 0.5rem;
-    color: var(--dash-text-secondary);
-    font-size: 0.8125rem;
-    font-weight: 600;
+  .dash-table-wrap {
+    margin-top: 0.5rem;
   }
 }
 
-.dash-rank__track {
-  grid-column: 1 / -1;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--dash-track);
-  overflow: hidden;
+.dash-outlet__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  list-style: none;
+  cursor: pointer;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  // Disclosure chevron
+  &::before {
+    content: '';
+    flex-shrink: 0;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 2px solid var(--dash-text-secondary);
+    border-bottom: 2px solid var(--dash-text-secondary);
+    transform: rotate(-45deg);
+    transition: transform 150ms;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dash-series-1);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 }
 
-.dash-rank__bar {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--dash-series-1);
+.dash-outlet__name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    font-size: 0.875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    font-size: 0.75rem;
+    color: var(--dash-text-secondary);
+  }
 }
 
-.dash-rank__row.is-critical {
-  .dash-rank__label::after {
-    content: ' (perlu ditagih)';
+.dash-outlet__value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+
+  strong {
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    font-size: 0.75rem;
+    color: var(--dash-text-secondary);
+  }
+}
+
+.dash-outlet__note {
+  margin: 0.4rem 0 0 1.2rem;
+  font-size: 0.8125rem;
+  font-style: italic;
+  color: var(--dash-text-secondary);
+}
+
+.dash-outlet,
+.dash-outlet-form {
+  small.is-critical,
+  .is-critical {
     color: var(--dash-critical);
     font-weight: 700;
   }
+}
 
-  .dash-rank__bar {
-    background: var(--dash-critical);
-  }
+.dash-paid {
+  font-weight: 700;
+  color: var(--dash-up, #0a7d3c);
 }
 
 .dash-foot {
   margin: 0.75rem 0 0;
   font-size: 0.8125rem;
   color: var(--dash-text-secondary);
-}
-
-/* Top-10 lists */
-.dash-top-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dash-top-list__row {
-  display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
-  column-gap: 0.75rem;
-  align-items: baseline;
-  padding: 0.45rem 0;
-
-  & + & {
-    border-top: 1px solid var(--dash-line);
-  }
-}
-
-.dash-top-list__rank {
-  font-size: 0.8125rem;
-  font-weight: 700;
-  color: var(--dash-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.dash-top-list__name {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
-
-  span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  small {
-    overflow: hidden;
-    color: var(--dash-text-secondary);
-    font-size: 0.75rem;
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.dash-top-list__value {
-  font-size: 0.875rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.dash-top-list__track {
-  grid-column: 2 / -1;
-  height: 4px;
-  margin-top: 0.3rem;
-  border-radius: 2px;
-  background: var(--dash-track);
-  overflow: hidden;
-
-  span {
-    display: block;
-    height: 100%;
-    border-radius: 2px;
-    background: var(--dash-series-1);
-    opacity: 0.75;
-  }
 }
 
 .dash-footnote {
@@ -714,6 +793,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .dash-outlet__head::before,
   .dash-body,
   .dash-pills__tab,
   .dash-pills.is-ready .dash-pills__indicator {

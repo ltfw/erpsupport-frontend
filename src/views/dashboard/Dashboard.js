@@ -12,6 +12,7 @@ import {
 } from '@coreui/react'
 import CIcon from '@coreui/icons-react'
 import { cilSettings } from '@coreui/icons'
+import AsyncSelect from 'react-select/async'
 import { useAuth } from '../../contexts/AuthContext'
 import './Dashboard.scss'
 
@@ -75,7 +76,12 @@ const useThemeTokens = (ref) => {
         series2: v('--dash-series-2'),
         surface: v('--dash-surface'),
         text: v('--dash-text-secondary'),
+        strong: v('--dash-text'),
+        critical: v('--dash-critical'),
+        group: v('--dash-group'),
         grid: v('--dash-grid'),
+        seqStart: v('--dash-seq-start'),
+        seqEnd: v('--dash-seq-end'),
       })
     }
     read()
@@ -100,25 +106,6 @@ const Panel = ({ title, note, action, children, className = '' }) => (
     </header>
     {children}
   </section>
-)
-
-const RankList = ({ rows, max, renderValue, highlight }) => (
-  <ul className="dash-rank">
-    {rows.map((r) => (
-      <li key={r.key} className={`dash-rank__row ${highlight?.(r) ? 'is-critical' : ''}`}>
-        <span className="dash-rank__label" title={r.label}>
-          {r.label}
-        </span>
-        <span className="dash-rank__value">{renderValue(r)}</span>
-        <span className="dash-rank__track" aria-hidden="true">
-          <span
-            className="dash-rank__bar"
-            style={{ width: `${max > 0 ? Math.max((Math.max(r.value, 0) / max) * 100, 0.5) : 0}%` }}
-          />
-        </span>
-      </li>
-    ))}
-  </ul>
 )
 
 const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
@@ -375,6 +362,255 @@ const SalesMix = ({ trend, month, tokens }) => {
   )
 }
 
+// ---- Penjualan per cabang: ranked bars ----
+
+const CHART_FONT = "'Nunito Sans', sans-serif"
+
+const hexToRgb = (hex) => {
+  const h = hex.replace('#', '')
+  const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h
+  const n = parseInt(full, 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+// Rank-ordered shades between two theme colours, darkest for the largest cabang
+const shadeScale = (start, end, count) => {
+  const a = hexToRgb(start)
+  const b = hexToRgb(end)
+  return Array.from({ length: count }, (_, i) => {
+    const t = count > 1 ? i / (count - 1) : 0
+    const c = a.map((v, k) => Math.round(v + (b[k] - v) * t))
+    return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`
+  })
+}
+
+// Dark text on light shades, white on dark ones
+const labelColorOn = (hex) => {
+  const [r, g, b] = hexToRgb(hex).map((v) => {
+    const c = v / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#10242f' : '#fff'
+}
+
+// Shortens text with an ellipsis until it fits the given canvas width
+const fitText = (ctx, text, maxWidth) => {
+  if (ctx.measureText(text).width <= maxWidth) return text
+  let lo = 0
+  let hi = text.length
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    if (ctx.measureText(`${text.slice(0, mid)}…`).width <= maxWidth) lo = mid
+    else hi = mid - 1
+  }
+  return `${text.slice(0, lo)}…`
+}
+
+// Value inside the bar end (or just past it when the bar is short), then a muted note after it
+const barEndLabels = {
+  id: 'dashBarEndLabels',
+  afterDatasetsDraw(chart, _args, opts) {
+    const meta = chart.getDatasetMeta(0)
+    const values = chart.data.datasets[0]?.data || []
+    const insideColors = chart.data.datasets[0]?.labelColors || []
+    const afterLabels = chart.data.datasets[0]?.afterLabels || []
+    const { ctx } = chart
+    ctx.save()
+    ctx.textBaseline = 'middle'
+    meta.data.forEach((bar, i) => {
+      const { x, y, base } = bar.getProps(['x', 'y', 'base'], true)
+      const value = rupiahShort(values[i])
+      ctx.font = `700 13px ${CHART_FONT}`
+      const valueWidth = ctx.measureText(value).width
+      let after = x + 8
+      if (x - base > valueWidth + 20) {
+        ctx.textAlign = 'right'
+        ctx.fillStyle = insideColors[i] || '#fff'
+        ctx.fillText(value, x - 10, y)
+      } else {
+        ctx.textAlign = 'left'
+        ctx.fillStyle = opts.strong
+        ctx.fillText(value, x + 8, y)
+        after = x + 8 + valueWidth + 8
+      }
+      ctx.textAlign = 'left'
+      ctx.font = `600 13px ${CHART_FONT}`
+      ctx.fillStyle = opts.muted
+      if (afterLabels[i]) ctx.fillText(afterLabels[i], after, y)
+
+      // Long names (products, customers) sit above their bar, using the full card width
+      if (opts.labelsAbove) {
+        const { height } = bar.getProps(['height'], true)
+        const maxWidth = chart.chartArea.right - chart.chartArea.left
+        ctx.font = `600 13px ${CHART_FONT}`
+        ctx.fillStyle = opts.strong
+        ctx.textBaseline = 'bottom'
+        ctx.fillText(fitText(ctx, chart.data.labels[i], maxWidth), base, y - height / 2 - 4)
+        ctx.textBaseline = 'middle'
+      }
+    })
+    ctx.restore()
+  },
+}
+
+const truncate = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
+
+// Horizontal ranked bars shared by the dashboard cards. Each row:
+//   { key, label, value, after?, detail?, color? }
+// after = muted note past the bar (share, customer count); detail = extra tooltip line;
+// color overrides the rank shade (e.g. critical receivables).
+const RankBars = ({
+  rows,
+  tokens,
+  caption,
+  afterHeader = 'Keterangan',
+  labelMax = 24,
+  labelsAbove = false,
+}) => {
+  const colors = shadeScale(tokens.seqStart, tokens.seqEnd, rows.length).map(
+    (c, i) => rows[i].color || c,
+  )
+  const peak = Math.max(0, ...rows.map((r) => r.value))
+  const axisTick = (v) => {
+    if (v === 0) return 'Rp 0'
+    if (peak >= 2e9) return `Rp ${nf(0).format(v / 1e9)} M`
+    if (peak >= 2e6) return `Rp ${nf(0).format(v / 1e6)} jt`
+    return `Rp ${nf(0).format(v)}`
+  }
+
+  const data = {
+    labels: rows.map((r) => r.label),
+    datasets: [
+      {
+        data: rows.map((r) => r.value),
+        backgroundColor: colors,
+        // Read by barEndLabels; kept on the dataset so Chart.js doesn't treat them as indexable
+        labelColors: colors.map(labelColorOn),
+        afterLabels: rows.map((r) => r.after || ''),
+        borderRadius: 6,
+        borderSkipped: 'start',
+        barPercentage: labelsAbove ? 0.46 : 0.78,
+        categoryPercentage: 1,
+      },
+    ],
+  }
+
+  const options = {
+    indexAxis: 'y',
+    maintainAspectRatio: false,
+    layout: { padding: { right: 4 } },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          title: (items) => rows[items[0].dataIndex].label,
+          label: (ctx) => {
+            const r = rows[ctx.dataIndex]
+            return `${rupiahFull(ctx.parsed.x)}${r.after ? ` (${r.after})` : ''}`
+          },
+          afterLabel: (ctx) => rows[ctx.dataIndex].detail || '',
+        },
+      },
+      dashBarEndLabels: { strong: tokens.strong, muted: tokens.text, labelsAbove },
+    },
+    scales: {
+      x: {
+        beginAtZero: true,
+        // Room past the longest bar for its note
+        grace: '22%',
+        border: { display: false },
+        grid: { color: tokens.grid },
+        ticks: { color: tokens.text, maxTicksLimit: 6, callback: axisTick },
+      },
+      y: {
+        grid: { display: false },
+        border: { color: tokens.grid },
+        ticks: {
+          display: !labelsAbove,
+          color: tokens.strong,
+          font: { size: 13, family: CHART_FONT },
+          callback(value) {
+            return truncate(this.getLabelForValue(value), labelMax)
+          },
+        },
+      },
+    },
+  }
+
+  return (
+    <>
+      <div
+        className="dash-bars"
+        style={{ height: rows.length * (labelsAbove ? 64 : 46) + 36 }}
+        aria-hidden="true"
+      >
+        <CChartBar data={data} options={options} plugins={[barEndLabels]} />
+      </div>
+      <table className="visually-hidden">
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Nama</th>
+            <th scope="col">Nilai</th>
+            <th scope="col">{afterHeader}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key}>
+              <th scope="row">
+                {r.label}
+                {r.detail ? `, ${r.detail}` : ''}
+              </th>
+              <td>{rupiahFull(r.value)}</td>
+              <td>{r.after || '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  )
+}
+
+const shareOf = (value, total) => (total > 0 ? pct((value / total) * 100) : '')
+
+const CabangSales = ({ perCabang, total, monthLabel, tokens }) => {
+  const rows = [...perCabang]
+    .sort((a, b) => b.penjualan - a.penjualan)
+    .map((c) => ({
+      key: c.kode,
+      label: c.nama,
+      value: c.penjualan,
+      after: shareOf(c.penjualan, total),
+    }))
+
+  return (
+    <Panel
+      title="Penjualan per cabang"
+      note={
+        <>
+          {monthLabel}
+          <span className="dash-note-sep" aria-hidden="true">
+            |
+          </span>
+          Total penjualan: {rupiahShort(total)}
+        </>
+      }
+    >
+      {rows.length === 0 ? (
+        <p className="dash-empty">Belum ada penjualan di periode ini.</p>
+      ) : (
+        <RankBars
+          rows={rows}
+          tokens={tokens}
+          caption={`Penjualan per cabang, ${monthLabel}`}
+          afterHeader="Porsi"
+        />
+      )}
+    </Panel>
+  )
+}
+
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -613,6 +849,572 @@ const TargetSettings = ({ visible, month, monthLabel, onClose, onSaved }) => {
   )
 }
 
+// ---- Outlet bermasalah ----
+
+const hariLewatText = (h) => {
+  if (h === null || h === undefined) return ''
+  if (h <= 0) return 'belum jatuh tempo'
+  return `lewat ${count(h)} hari`
+}
+
+const ProblemOutlets = ({ data, onEdit }) => {
+  const outlets = data.outlets
+  const total = outlets.reduce((s, o) => s + o.sisa, 0)
+  return (
+    <Panel
+      title="Outlet bermasalah"
+      note={
+        outlets.length > 0
+          ? `${count(outlets.length)} outlet, sisa piutang ${rupiahShort(total)}`
+          : 'Diisi manual oleh admin'
+      }
+      action={
+        data.canEdit && (
+          <button
+            type="button"
+            className="dash-icon-btn"
+            onClick={onEdit}
+            aria-label="Atur outlet bermasalah"
+            title="Atur outlet bermasalah"
+          >
+            <CIcon icon={cilSettings} />
+          </button>
+        )
+      }
+    >
+      {outlets.length === 0 ? (
+        <div className="dash-empty">
+          Belum ada outlet bermasalah.
+          {data.canEdit && (
+            <>
+              {' '}
+              <button type="button" className="dash-link" onClick={onEdit}>
+                Tambah outlet
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+        <ul className="dash-outlets">
+          {outlets.map((o) => (
+            <li key={o.kodeLgn}>
+              <details className="dash-outlet">
+                <summary className="dash-outlet__head">
+                  <span className="dash-outlet__name">
+                    <strong title={o.namaLgn}>{o.namaLgn}</strong>
+                    <small>
+                      {o.kodeLgn}
+                      {o.cabangNama ? `, ${o.cabangNama}` : ''}
+                    </small>
+                  </span>
+                  <span className="dash-outlet__value">
+                    <strong title={rupiahFull(o.sisa)}>
+                      {o.fakturOutstanding > 0 ? rupiahShort(o.sisa) : 'Lunas'}
+                    </strong>
+                    <small className={o.hariLewatMax > 90 ? 'is-critical' : ''}>
+                      {count(o.fakturOutstanding)} dari {count(o.faktur.length)} faktur
+                      {o.fakturOutstanding > 0 ? `, ${hariLewatText(o.hariLewatMax)}` : ''}
+                    </small>
+                  </span>
+                </summary>
+                {o.catatan && <p className="dash-outlet__note">{o.catatan}</p>}
+                <div className="dash-table-wrap">
+                  <table className="dash-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">No. faktur</th>
+                        <th scope="col">Jatuh tempo</th>
+                        <th scope="col" className="num">
+                          Sisa
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {o.faktur.map((f) => (
+                        <tr key={f.noFaktur}>
+                          <td>{f.noFaktur}</td>
+                          <td>
+                            {f.tglJatuhTempo ? formatTanggal(f.tglJatuhTempo) : '–'}
+                            {f.sisa > 0 && f.hariLewat > 0 && (
+                              <small className={f.hariLewat > 90 ? 'is-critical' : ''}>
+                                {' '}
+                                ({hariLewatText(f.hariLewat)})
+                              </small>
+                            )}
+                          </td>
+                          <td className="num">
+                            {f.sisa > 0 ? (
+                              rupiahFull(f.sisa)
+                            ) : (
+                              <span className="dash-paid">Lunas</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  )
+}
+
+// react-select follows the CoreUI theme through its CSS variables
+const selectStyles = {
+  control: (base, state) => ({
+    ...base,
+    backgroundColor: 'var(--cui-body-bg)',
+    borderColor: state.isFocused ? 'var(--cui-primary)' : 'var(--cui-border-color)',
+    boxShadow: 'none',
+  }),
+  menu: (base) => ({ ...base, backgroundColor: 'var(--cui-body-bg)', zIndex: 5 }),
+  option: (base, state) => ({
+    ...base,
+    backgroundColor: state.isFocused ? 'var(--cui-tertiary-bg)' : 'transparent',
+    color: 'var(--cui-body-color)',
+  }),
+  singleValue: (base) => ({ ...base, color: 'var(--cui-body-color)' }),
+  input: (base) => ({ ...base, color: 'var(--cui-body-color)' }),
+}
+
+const emptyDraft = {
+  customer: null,
+  invoices: [],
+  selected: [],
+  catatan: '',
+  editing: false,
+  search: '',
+}
+
+const ProblemOutletSettings = ({ visible, onClose, onSaved }) => {
+  const [rows, setRows] = useState([])
+  const [status, setStatus] = useState('idle') // idle | loading | saving
+  const [error, setError] = useState('')
+  const [draft, setDraft] = useState(emptyDraft)
+  const [invoiceStatus, setInvoiceStatus] = useState('idle') // idle | loading
+  const searchTimer = useRef(null)
+
+  useEffect(() => {
+    if (!visible) return
+    setStatus('loading')
+    setError('')
+    setDraft(emptyDraft)
+    axios
+      .get(`${ENDPOINT_URL}dashboard/problem-outlets`)
+      .then((res) =>
+        setRows(
+          res.data.outlets.map((o) => ({
+            kodeLgn: o.kodeLgn,
+            namaLgn: o.namaLgn,
+            cabangNama: o.cabangNama,
+            catatan: o.catatan,
+            faktur: o.faktur,
+          })),
+        ),
+      )
+      .catch((err) =>
+        setError(err.response?.data?.error || 'Daftar outlet bermasalah tidak dapat dimuat.'),
+      )
+      .finally(() => setStatus('idle'))
+  }, [visible])
+
+  // Debounced so typing a name sends one search, not one per key
+  const loadCustomers = (input) =>
+    new Promise((resolve) => {
+      clearTimeout(searchTimer.current)
+      if (input.trim().length < 2) return resolve([])
+      searchTimer.current = setTimeout(() => {
+        axios
+          .get(`${ENDPOINT_URL}dashboard/problem-outlets/customers`, {
+            params: { q: input.trim() },
+          })
+          .then((res) =>
+            resolve(
+              res.data.customers.map((c) => ({
+                value: c.kodeLgn,
+                label: `${c.namaLgn} (${c.kodeLgn})`,
+                customer: c,
+              })),
+            ),
+          )
+          .catch(() => resolve([]))
+      }, 300)
+    })
+
+  // Stored invoices that are paid by now still show, so they can be unticked
+  const openInvoices = async (customer, selected, catatan, editing) => {
+    setDraft({ ...emptyDraft, customer, selected, catatan, editing })
+    setInvoiceStatus('loading')
+    setError('')
+    try {
+      const res = await axios.get(`${ENDPOINT_URL}dashboard/problem-outlets/invoices`, {
+        params: { customer: customer.kodeLgn },
+      })
+      const open = res.data.invoices
+      const paid = selected
+        .filter((no) => !open.some((f) => f.noFaktur === no))
+        .map((no) => ({
+          noFaktur: no,
+          tglFaktur: null,
+          tglJatuhTempo: null,
+          sisa: 0,
+          hariLewat: null,
+        }))
+      setDraft((d) => ({ ...d, invoices: [...open, ...paid] }))
+    } catch (err) {
+      setError(err.response?.data?.error || 'Faktur outstanding tidak dapat dimuat.')
+    } finally {
+      setInvoiceStatus('idle')
+    }
+  }
+
+  const pickCustomer = (option) => {
+    if (!option) return setDraft(emptyDraft)
+    const existing = rows.find((r) => r.kodeLgn === option.value)
+    if (existing) {
+      editRow(existing)
+      return
+    }
+    openInvoices(option.customer, [], '', false)
+  }
+
+  const editRow = (row) =>
+    openInvoices(
+      { kodeLgn: row.kodeLgn, namaLgn: row.namaLgn, cabangNama: row.cabangNama },
+      row.faktur.map((f) => f.noFaktur),
+      row.catatan,
+      true,
+    )
+
+  const toggle = (no) =>
+    setDraft((d) => ({
+      ...d,
+      selected: d.selected.includes(no) ? d.selected.filter((x) => x !== no) : [...d.selected, no],
+    }))
+
+  // The search only narrows what is shown; ticks on hidden invoices are kept
+  const term = draft.search.trim().toLowerCase()
+  const visibleInvoices = term
+    ? draft.invoices.filter((f) => f.noFaktur.toLowerCase().includes(term))
+    : draft.invoices
+  const allSelected =
+    visibleInvoices.length > 0 && visibleInvoices.every((f) => draft.selected.includes(f.noFaktur))
+  // "Pilih semua" acts on the invoices currently shown
+  const toggleAll = () =>
+    setDraft((d) => {
+      const shown = visibleInvoices.map((f) => f.noFaktur)
+      return {
+        ...d,
+        selected: allSelected
+          ? d.selected.filter((no) => !shown.includes(no))
+          : [...new Set([...d.selected, ...shown])],
+      }
+    })
+
+  const commitDraft = () => {
+    const { customer, invoices, selected, catatan } = draft
+    const faktur = invoices.filter((f) => selected.includes(f.noFaktur))
+    const row = {
+      kodeLgn: customer.kodeLgn,
+      namaLgn: customer.namaLgn,
+      cabangNama: customer.cabangNama,
+      catatan: catatan.trim(),
+      faktur,
+    }
+    setRows((prev) =>
+      prev.some((r) => r.kodeLgn === row.kodeLgn)
+        ? prev.map((r) => (r.kodeLgn === row.kodeLgn ? row : r))
+        : [...prev, row],
+    )
+    setDraft(emptyDraft)
+  }
+
+  const removeRow = (kodeLgn) => {
+    setRows((prev) => prev.filter((r) => r.kodeLgn !== kodeLgn))
+    if (draft.customer?.kodeLgn === kodeLgn) setDraft(emptyDraft)
+  }
+
+  const save = async () => {
+    if (draft.customer) {
+      setError('Selesaikan dulu outlet yang sedang diisi: klik Simpan ke daftar atau Batal.')
+      return
+    }
+    setStatus('saving')
+    setError('')
+    try {
+      await axios.put(`${ENDPOINT_URL}dashboard/problem-outlets`, {
+        outlets: rows.map((r) => ({
+          kodeLgn: r.kodeLgn,
+          faktur: r.faktur.map((f) => f.noFaktur),
+          catatan: r.catatan,
+        })),
+      })
+      onSaved()
+    } catch (err) {
+      setError(err.response?.data?.error || 'Daftar gagal disimpan. Coba lagi.')
+    } finally {
+      setStatus('idle')
+    }
+  }
+
+  const selectedSisa = draft.invoices
+    .filter((f) => draft.selected.includes(f.noFaktur))
+    .reduce((s, f) => s + f.sisa, 0)
+
+  return (
+    <CModal
+      visible={visible}
+      onClose={onClose}
+      size="lg"
+      alignment="center"
+      scrollable
+      className="dash-target-modal"
+    >
+      <CModalHeader>
+        <CModalTitle>Outlet bermasalah</CModalTitle>
+      </CModalHeader>
+      <CModalBody>
+        <p className="dash-target-form__hint">
+          Cari customer, lalu centang faktur outstanding yang bermasalah. Daftar berlaku untuk semua
+          periode sampai outletnya dihapus dari daftar.
+        </p>
+        {error && (
+          <div className="dash-error" role="alert">
+            <span>{error}</span>
+          </div>
+        )}
+
+        {status === 'loading' ? (
+          <div className="dash-loading">Memuat daftar…</div>
+        ) : (
+          <>
+            <section className="dash-outlet-form" aria-label="Tambah atau ubah outlet">
+              <label className="dash-outlet-form__label" htmlFor="dash-outlet-customer">
+                {draft.editing ? 'Ubah outlet' : 'Tambah outlet'}
+              </label>
+              {draft.editing ? (
+                <div className="dash-outlet-form__picked">
+                  <strong>{draft.customer.namaLgn}</strong>
+                  <small>
+                    {draft.customer.kodeLgn}
+                    {draft.customer.cabangNama ? `, ${draft.customer.cabangNama}` : ''}
+                  </small>
+                </div>
+              ) : (
+                <AsyncSelect
+                  inputId="dash-outlet-customer"
+                  cacheOptions
+                  loadOptions={loadCustomers}
+                  value={
+                    draft.customer
+                      ? {
+                          value: draft.customer.kodeLgn,
+                          label: `${draft.customer.namaLgn} (${draft.customer.kodeLgn})`,
+                        }
+                      : null
+                  }
+                  onChange={pickCustomer}
+                  isClearable
+                  placeholder="Ketik nama atau kode customer…"
+                  noOptionsMessage={({ inputValue }) =>
+                    inputValue.trim().length < 2
+                      ? 'Ketik minimal 2 huruf'
+                      : 'Tidak ada customer dengan faktur outstanding'
+                  }
+                  loadingMessage={() => 'Mencari…'}
+                  formatOptionLabel={(o, { context }) =>
+                    context === 'menu' && o.customer ? (
+                      <div className="dash-outlet-option">
+                        <span>{o.label}</span>
+                        <small>
+                          {o.customer.cabangNama}, {count(o.customer.faktur)} faktur,{' '}
+                          {rupiahShort(o.customer.sisa)}
+                        </small>
+                      </div>
+                    ) : (
+                      o.label
+                    )
+                  }
+                  styles={selectStyles}
+                />
+              )}
+
+              {draft.customer && (
+                <div className="dash-outlet-form__invoices">
+                  {invoiceStatus === 'loading' ? (
+                    <div className="dash-loading">Memuat faktur outstanding…</div>
+                  ) : draft.invoices.length === 0 ? (
+                    <p className="dash-empty">Customer ini tidak punya faktur outstanding.</p>
+                  ) : (
+                    <>
+                      <label className="visually-hidden" htmlFor="dash-outlet-faktur-search">
+                        Cari nomor faktur
+                      </label>
+                      <input
+                        id="dash-outlet-faktur-search"
+                        type="search"
+                        className="form-control dash-outlet-form__search"
+                        value={draft.search}
+                        onChange={(e) => setDraft((d) => ({ ...d, search: e.target.value }))}
+                        placeholder={`Cari nomor faktur (${count(draft.invoices.length)} faktur)…`}
+                        autoComplete="off"
+                      />
+                      {visibleInvoices.length === 0 ? (
+                        <p className="dash-empty">
+                          Tidak ada faktur dengan nomor “{draft.search.trim()}”.
+                        </p>
+                      ) : (
+                        <div className="dash-table-wrap">
+                          <table className="dash-table">
+                            <thead>
+                              <tr>
+                                <th scope="col" className="dash-check">
+                                  <input
+                                    type="checkbox"
+                                    className="form-check-input"
+                                    checked={allSelected}
+                                    onChange={toggleAll}
+                                    aria-label={
+                                      term ? 'Pilih semua faktur yang tampil' : 'Pilih semua faktur'
+                                    }
+                                  />
+                                </th>
+                                <th scope="col">No. faktur</th>
+                                <th scope="col">Jatuh tempo</th>
+                                <th scope="col" className="num">
+                                  Sisa
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {visibleInvoices.map((f) => (
+                                <tr key={f.noFaktur}>
+                                  <td className="dash-check">
+                                    <input
+                                      type="checkbox"
+                                      className="form-check-input"
+                                      id={`faktur-${f.noFaktur}`}
+                                      checked={draft.selected.includes(f.noFaktur)}
+                                      onChange={() => toggle(f.noFaktur)}
+                                    />
+                                  </td>
+                                  <td>
+                                    <label htmlFor={`faktur-${f.noFaktur}`}>{f.noFaktur}</label>
+                                  </td>
+                                  <td>
+                                    {f.tglJatuhTempo ? formatTanggal(f.tglJatuhTempo) : '–'}
+                                    {f.hariLewat > 0 && (
+                                      <small className={f.hariLewat > 90 ? 'is-critical' : ''}>
+                                        {' '}
+                                        ({hariLewatText(f.hariLewat)})
+                                      </small>
+                                    )}
+                                  </td>
+                                  <td className="num">
+                                    {f.sisa > 0 ? (
+                                      rupiahFull(f.sisa)
+                                    ) : (
+                                      <span className="dash-paid">Lunas</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  <label className="dash-outlet-form__label" htmlFor="dash-outlet-catatan">
+                    Catatan (opsional)
+                  </label>
+                  <textarea
+                    id="dash-outlet-catatan"
+                    className="form-control"
+                    rows={2}
+                    maxLength={500}
+                    value={draft.catatan}
+                    onChange={(e) => setDraft((d) => ({ ...d, catatan: e.target.value }))}
+                    placeholder="Misalnya: retur belum selesai, sedang negosiasi pembayaran"
+                  />
+                  <div className="dash-outlet-form__actions">
+                    <span>
+                      {count(draft.selected.length)} faktur dipilih
+                      {selectedSisa > 0 ? `, ${rupiahFull(selectedSisa)}` : ''}
+                    </span>
+                    <CButton color="secondary" variant="ghost" onClick={() => setDraft(emptyDraft)}>
+                      Batal
+                    </CButton>
+                    <CButton
+                      color="primary"
+                      variant="outline"
+                      onClick={commitDraft}
+                      disabled={invoiceStatus === 'loading' || draft.selected.length === 0}
+                    >
+                      Simpan ke daftar
+                    </CButton>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <h3 className="dash-outlet-form__label">Daftar outlet ({count(rows.length)})</h3>
+            {rows.length === 0 ? (
+              <p className="dash-empty">Belum ada outlet di daftar.</p>
+            ) : (
+              <ul className="dash-outlet-list">
+                {rows.map((r) => (
+                  <li key={r.kodeLgn}>
+                    <span className="dash-outlet__name">
+                      <strong>{r.namaLgn}</strong>
+                      <small>
+                        {r.kodeLgn}
+                        {r.cabangNama ? `, ${r.cabangNama}` : ''}, {count(r.faktur.length)} faktur
+                        {r.catatan ? ` · ${r.catatan}` : ''}
+                      </small>
+                    </span>
+                    <CButton
+                      color="secondary"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => editRow(r)}
+                      aria-label={`Ubah ${r.namaLgn}`}
+                    >
+                      Ubah
+                    </CButton>
+                    <CButton
+                      color="danger"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => removeRow(r.kodeLgn)}
+                      aria-label={`Hapus ${r.namaLgn}`}
+                    >
+                      Hapus
+                    </CButton>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </CModalBody>
+      <CModalFooter>
+        <CButton color="secondary" variant="ghost" onClick={onClose}>
+          Batal
+        </CButton>
+        <CButton color="primary" onClick={save} disabled={status !== 'idle'}>
+          {status === 'saving' && <CSpinner size="sm" className="me-2" />}
+          Simpan daftar
+        </CButton>
+      </CModalFooter>
+    </CModal>
+  )
+}
+
 const TargetKpi = ({ label, metric, canEdit }) => {
   const { target } = metric
   return (
@@ -670,6 +1472,7 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showTargets, setShowTargets] = useState(false)
+  const [showOutlets, setShowOutlets] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -704,6 +1507,39 @@ const Dashboard = () => {
   const monthLabel = `${BULAN_PANJANG[monthIdx]} ${month.slice(0, 4)}`
 
   const overdueAll = ar ? ar.aging.slice(1).reduce((s, a) => s + a.value, 0) : 0
+
+  // Satoria group receivable (from the backend) as its own aging row, when there is any
+  const satoria = ar?.grupSatoria?.total > 0 ? ar.grupSatoria : null
+  const satoriaCodes = new Set(ar?.grupSatoria?.customers || [])
+
+  // Problem outlets as an extra aging row; shown whenever the list has entries.
+  // Satoria customers on the list already sit in the Satoria row, so they are left out here.
+  const watchedOutlets = (data?.outletBermasalah?.outlets || []).filter(
+    (o) => !satoria || !satoriaCodes.has(o.kodeLgn),
+  )
+  const watchlist = data?.outletBermasalah?.outlets?.length
+    ? {
+        outlets: watchedOutlets.length,
+        faktur: watchedOutlets.reduce((s, o) => s + o.fakturOutstanding, 0),
+        sisa: watchedOutlets.reduce((s, o) => s + o.sisa, 0),
+      }
+    : null
+
+  // Satoria and watched invoices move out of their aging bucket into their own rows, so each
+  // rupiah is counted once and the rows still add up to the total receivable.
+  const agingRows = (() => {
+    if (!ar) return []
+    const rows = ar.aging.map((a) => ({ ...a }))
+    if (satoria) satoria.aging.forEach((v, i) => (rows[i].value -= v))
+    const bucketOf = (h) => (h <= 0 ? 0 : h <= 30 ? 1 : h <= 60 ? 2 : h <= 90 ? 3 : 4)
+    watchedOutlets.forEach((o) =>
+      o.faktur.forEach((f) => {
+        if (f.sisa > 0) rows[bucketOf(f.hariLewat ?? 0)].value -= f.sisa
+      }),
+    )
+    // Guard against rounding pushing a bucket a little below zero
+    return rows.map((r) => ({ ...r, value: Math.max(r.value, 0) }))
+  })()
 
   const grupRows = useMemo(() => {
     if (!p) return []
@@ -832,26 +1668,12 @@ const Dashboard = () => {
             <SalesMix trend={p.trend} month={data.period.month} tokens={tokens} />
 
             {data.scope.cabang.length !== 1 && (
-              <Panel title="Penjualan per cabang" note={monthLabel}>
-                {p.perCabang.length === 0 ? (
-                  <p className="dash-empty">Belum ada penjualan di periode ini.</p>
-                ) : (
-                  <RankList
-                    rows={p.perCabang.map((c) => ({
-                      key: c.kode,
-                      label: c.nama,
-                      value: c.penjualan,
-                    }))}
-                    max={Math.max(...p.perCabang.map((c) => c.penjualan))}
-                    renderValue={(r) => (
-                      <>
-                        {rupiahShort(r.value)}
-                        <small>{p.penjualan > 0 ? pct((r.value / p.penjualan) * 100) : '–'}</small>
-                      </>
-                    )}
-                  />
-                )}
-              </Panel>
+              <CabangSales
+                perCabang={p.perCabang}
+                total={p.penjualan}
+                monthLabel={monthLabel}
+                tokens={tokens}
+              />
             )}
 
             {ar && (
@@ -859,20 +1681,53 @@ const Dashboard = () => {
                 title="Umur piutang"
                 note={`Menurut hari lewat jatuh tempo, posisi ${formatTanggal(ar.asOf)}. ${count(ar.faktur)} faktur belum lunas.`}
               >
-                <RankList
-                  rows={ar.aging.map((a) => ({ key: a.bucket, label: a.bucket, value: a.value }))}
-                  max={Math.max(...ar.aging.map((a) => a.value))}
-                  highlight={(r) => r.key === '> 90 hari' && r.value > 0}
-                  renderValue={(r) => (
-                    <>
-                      {rupiahShort(r.value)}
-                      <small>{ar.total > 0 ? pct((r.value / ar.total) * 100) : '–'}</small>
-                    </>
-                  )}
+                <RankBars
+                  rows={[
+                    ...agingRows.map((a) => ({
+                      key: a.bucket,
+                      label:
+                        a.bucket === '> 90 hari' && a.value > 0
+                          ? `${a.bucket} (perlu ditagih)`
+                          : a.bucket,
+                      value: a.value,
+                      after: shareOf(a.value, ar.total),
+                      color: a.bucket === '> 90 hari' && a.value > 0 ? tokens.critical : undefined,
+                    })),
+                    ...(satoria
+                      ? [
+                          {
+                            key: '__satoria',
+                            label: 'Piutang Satoria Group',
+                            value: satoria.total,
+                            after: shareOf(satoria.total, ar.total),
+                            detail: `${count(satoria.faktur)} faktur outstanding`,
+                            color: tokens.group,
+                          },
+                        ]
+                      : []),
+                    ...(watchlist
+                      ? [
+                          {
+                            key: '__pantauan',
+                            label: 'Outlet dalam pantauan',
+                            value: watchlist.sisa,
+                            after: shareOf(watchlist.sisa, ar.total),
+                            detail: `${count(watchlist.outlets)} outlet, ${count(watchlist.faktur)} faktur outstanding`,
+                            color: tokens.series2,
+                          },
+                        ]
+                      : []),
+                  ]}
+                  labelMax={28}
+                  tokens={tokens}
+                  caption={`Umur piutang, posisi ${formatTanggal(ar.asOf)}`}
+                  afterHeader="Porsi dari piutang"
                 />
                 <p className="dash-foot">
                   Total lewat jatuh tempo {rupiahShort(overdueAll)} (
                   {ar.total > 0 ? pct((overdueAll / ar.total) * 100) : '0%'} dari piutang).
+                  {(satoria || watchlist) &&
+                    ` ${[satoria && 'Piutang Satoria Group', watchlist && 'faktur outlet dalam pantauan'].filter(Boolean).join(' dan ')} dipisahkan dari baris umurnya, jadi tidak terhitung dua kali. Total lewat jatuh tempo tetap termasuk piutang tersebut.`}
                 </p>
               </Panel>
             )}
@@ -881,45 +1736,68 @@ const Dashboard = () => {
               {grupRows.length === 0 ? (
                 <p className="dash-empty">Belum ada penjualan di periode ini.</p>
               ) : (
-                <RankList
-                  rows={grupRows}
-                  max={Math.max(...grupRows.map((g) => g.value))}
-                  renderValue={(r) => (
-                    <>
-                      {rupiahShort(r.value)}
-                      <small>{count(r.pelanggan)} plg</small>
-                    </>
-                  )}
+                <RankBars
+                  rows={grupRows.map((g) => ({
+                    key: g.key,
+                    label: g.label,
+                    value: g.value,
+                    after: `${count(g.pelanggan)} plg`,
+                  }))}
+                  tokens={tokens}
+                  caption={`Penjualan per grup pelanggan, ${monthLabel}`}
+                  afterHeader="Jumlah pelanggan"
                 />
               )}
             </Panel>
+
+            {data.outletBermasalah && (
+              <ProblemOutlets data={data.outletBermasalah} onEdit={() => setShowOutlets(true)} />
+            )}
 
             <Panel
               title="Produk terlaris"
               note={`10 teratas menurut nilai penjualan, ${monthLabel}`}
             >
-              <TopTable
-                rows={p.topProduk.map((r) => ({
-                  key: r.kode,
-                  primary: r.nama,
-                  secondary: r.kode,
-                  value: r.penjualan,
-                }))}
-              />
+              {p.topProduk.length === 0 ? (
+                <p className="dash-empty">Belum ada penjualan di periode ini.</p>
+              ) : (
+                <RankBars
+                  rows={p.topProduk.map((r, i) => ({
+                    key: r.kode,
+                    label: `${i + 1}. ${r.nama}`,
+                    value: r.penjualan,
+                    after: shareOf(r.penjualan, p.penjualan),
+                    detail: `Kode ${r.kode}`,
+                  }))}
+                  tokens={tokens}
+                  caption={`Produk terlaris, ${monthLabel}`}
+                  labelsAbove
+                  afterHeader="Porsi dari total penjualan"
+                />
+              )}
             </Panel>
 
             <Panel
               title="Pelanggan teratas"
               note={`10 teratas menurut nilai penjualan, ${monthLabel}`}
             >
-              <TopTable
-                rows={p.topPelanggan.map((r) => ({
-                  key: `${r.kode}-${r.cabang}`,
-                  primary: r.nama,
-                  secondary: `${r.kode}${r.cabang ? `, ${r.cabang}` : ''}`,
-                  value: r.penjualan,
-                }))}
-              />
+              {p.topPelanggan.length === 0 ? (
+                <p className="dash-empty">Belum ada penjualan di periode ini.</p>
+              ) : (
+                <RankBars
+                  rows={p.topPelanggan.map((r, i) => ({
+                    key: `${r.kode}-${r.cabang}`,
+                    label: `${i + 1}. ${r.nama}`,
+                    value: r.penjualan,
+                    after: shareOf(r.penjualan, p.penjualan),
+                    detail: `Kode ${r.kode}${r.cabang ? `, ${r.cabang}` : ''}`,
+                  }))}
+                  tokens={tokens}
+                  caption={`Pelanggan teratas, ${monthLabel}`}
+                  labelsAbove
+                  afterHeader="Porsi dari total penjualan"
+                />
+              )}
             </Panel>
           </div>
 
@@ -932,6 +1810,17 @@ const Dashboard = () => {
               ' Pencapaian sales = total penjualan − retur, sama dengan Laporan Penjualan. Pencapaian collection = pelunasan piutang di bulan ini termasuk SSP, tanpa pembayaran faktur klaim diskon (DSI).'}
           </p>
         </div>
+      )}
+
+      {data?.outletBermasalah?.canEdit && (
+        <ProblemOutletSettings
+          visible={showOutlets}
+          onClose={() => setShowOutlets(false)}
+          onSaved={() => {
+            setShowOutlets(false)
+            load()
+          }}
+        />
       )}
 
       {target?.canEdit && (
@@ -947,30 +1836,6 @@ const Dashboard = () => {
         />
       )}
     </div>
-  )
-}
-
-const TopTable = ({ rows }) => {
-  if (rows.length === 0) return <p className="dash-empty">Belum ada penjualan di periode ini.</p>
-  const max = Math.max(...rows.map((r) => r.value))
-  return (
-    <ol className="dash-top-list">
-      {rows.map((r, i) => (
-        <li key={r.key} className="dash-top-list__row">
-          <span className="dash-top-list__rank">{i + 1}</span>
-          <span className="dash-top-list__name">
-            <span title={r.primary}>{r.primary}</span>
-            <small>{r.secondary}</small>
-          </span>
-          <span className="dash-top-list__value" title={rupiahFull(r.value)}>
-            {rupiahShort(r.value)}
-          </span>
-          <span className="dash-top-list__track" aria-hidden="true">
-            <span style={{ width: `${max > 0 ? (Math.max(r.value, 0) / max) * 100 : 0}%` }} />
-          </span>
-        </li>
-      ))}
-    </ol>
   )
 }
 
