@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
 import { CChartBar } from '@coreui/react-chartjs'
 import {
@@ -46,7 +46,7 @@ const rupiahShort = (v) => {
 }
 const rupiahFull = (v) => `Rp ${nf(0).format(v)}`
 const count = (v) => nf(0).format(v)
-const pct = (v) => `${nf(1).format(v)}%`
+const pct = (v, digits = 1) => `${nf(digits).format(v)}%`
 
 const formatTanggal = (iso) => {
   const [y, m, d] = iso.split('-').map(Number)
@@ -254,6 +254,109 @@ const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
   )
 }
 
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+// Branch picker as pills: the highlight slides to the chosen branch. Arrow keys
+// move focus, Enter/Space picks, so browsing does not refetch on every key.
+const CabangTabs = ({ value, options, onChange, controls }) => {
+  const listRef = useRef(null)
+  const [indicator, setIndicator] = useState(null)
+  const [ready, setReady] = useState(false)
+  const items = useMemo(() => [{ kode: '', nama: 'Semua cabang' }, ...options], [options])
+
+  const measure = useCallback(() => {
+    const active = listRef.current?.querySelector('[aria-selected="true"]')
+    if (!active) return
+    setIndicator({ left: active.offsetLeft, width: active.offsetWidth })
+  }, [])
+
+  useLayoutEffect(() => {
+    measure()
+  }, [measure, value, items])
+
+  // First placement jumps; only later moves animate
+  useEffect(() => {
+    if (!indicator || ready) return
+    const id = requestAnimationFrame(() => setReady(true))
+    return () => cancelAnimationFrame(id)
+  }, [indicator, ready])
+
+  // Re-measure when fonts load or the layout resizes
+  useEffect(() => {
+    const list = listRef.current
+    if (!list || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(list)
+    Array.from(list.children).forEach((el) => ro.observe(el))
+    return () => ro.disconnect()
+  }, [measure, items])
+
+  // Keep the chosen pill visible when the row scrolls sideways
+  useEffect(() => {
+    const list = listRef.current
+    const active = list?.querySelector('[aria-selected="true"]')
+    if (!list || !active) return
+    const left = active.offsetLeft - 8
+    const right = active.offsetLeft + active.offsetWidth + 8
+    let target = null
+    if (left < list.scrollLeft) target = left
+    else if (right > list.scrollLeft + list.clientWidth) target = right - list.clientWidth
+    if (target !== null) {
+      list.scrollTo({ left: target, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    }
+  }, [value])
+
+  const onKeyDown = (e) => {
+    const tabs = Array.from(listRef.current.querySelectorAll('[role="tab"]'))
+    const i = tabs.indexOf(document.activeElement)
+    if (i < 0) return
+    let next = null
+    if (e.key === 'ArrowRight') next = (i + 1) % tabs.length
+    else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = tabs.length - 1
+    if (next === null) return
+    e.preventDefault()
+    tabs[next].focus()
+  }
+
+  return (
+    <div
+      ref={listRef}
+      className={`dash-pills ${ready ? 'is-ready' : ''}`}
+      role="tablist"
+      aria-label="Cabang"
+      onKeyDown={onKeyDown}
+    >
+      {indicator && (
+        <span
+          className="dash-pills__indicator"
+          aria-hidden="true"
+          style={{ width: indicator.width, transform: `translateX(${indicator.left}px)` }}
+        />
+      )}
+      {items.map((c) => {
+        const selected = c.kode === value
+        return (
+          <button
+            key={c.kode || '__all'}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            aria-controls={controls}
+            tabIndex={selected ? 0 : -1}
+            className={`dash-pills__tab ${selected ? 'is-active' : ''}`}
+            onClick={() => onChange(c.kode)}
+          >
+            {c.nama}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 const Kpi = ({ label, value, title, children }) => (
   <div className="dash-kpi">
     <p className="dash-kpi__label">{label}</p>
@@ -417,11 +520,11 @@ const AchievementKpi = ({ label, metric }) => {
         <span>Belum ada target pembanding</span>
       ) : (
         <>
-          <span className={ratio >= 100 ? 'is-up' : ''}>{pct(ratio)} dari target</span>
+          <span className={ratio >= 100 ? 'is-up' : ''}>{pct(ratio, 2)} dari target</span>
           <span
             className={`dash-progress ${ratio >= 100 ? 'is-done' : ''}`}
             role="progressbar"
-            aria-label={`${label}: ${pct(ratio)} dari target`}
+            aria-label={`${label}: ${pct(ratio, 2)} dari target`}
             aria-valuenow={Math.round(ratio)}
             aria-valuemin={0}
             aria-valuemax={100}
@@ -536,25 +639,12 @@ const Dashboard = () => {
               ))}
             </select>
           </label>
-          {canChooseCabang && (
-            <label className="dash-filter">
-              <span>Cabang</span>
-              <select
-                value={cabang}
-                onChange={(e) => setCabang(e.target.value)}
-                className="form-select"
-              >
-                <option value="">Semua cabang</option>
-                {cabangList.map((c) => (
-                  <option key={c.kode} value={c.kode}>
-                    {c.nama}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
         </div>
       </div>
+
+      {canChooseCabang && (
+        <CabangTabs value={cabang} options={cabangList} onChange={setCabang} controls="dash-body" />
+      )}
 
       {error && (
         <div className="dash-error" role="alert">
@@ -568,7 +658,11 @@ const Dashboard = () => {
       {!data && loading && <div className="dash-loading">Memuat data dashboard…</div>}
 
       {data && tokens && (
-        <div className={`dash-body ${loading ? 'is-loading' : ''}`} aria-busy={loading}>
+        <div
+          id="dash-body"
+          className={`dash-body ${loading ? 'is-loading' : ''}`}
+          aria-busy={loading}
+        >
           {target && (
             <section className="dash-target" aria-labelledby="dash-target-title">
               <header className="dash-target__head">

@@ -11,6 +11,9 @@
   --dash-line: var(--cui-border-color, #dbe3e7);
   --dash-grid: rgba(21, 74, 99, 0.09);
   --dash-track: rgba(21, 74, 99, 0.07);
+  --dash-pill-bg: #fff;
+  --dash-pill-shadow: 0 1px 2px rgba(21, 74, 99, 0.12), 0 1px 6px rgba(21, 74, 99, 0.08);
+  --dash-ease: cubic-bezier(0.4, 0, 0.2, 1);
 
   padding-bottom: 2rem;
   color: var(--dash-text);
@@ -23,6 +26,8 @@
   --dash-up: #4cc27f;
   --dash-grid: rgba(255, 255, 255, 0.08);
   --dash-track: rgba(255, 255, 255, 0.07);
+  --dash-pill-bg: rgba(255, 255, 255, 0.14);
+  --dash-pill-shadow: none;
 }
 
 .dash-top {
@@ -63,6 +68,71 @@
 
   .form-select {
     font-weight: 600;
+  }
+}
+
+.dash-pills {
+  position: relative;
+  display: flex;
+  gap: 0.125rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: -0.5rem 0 1.5rem;
+  padding: 0.25rem;
+  overflow-x: auto;
+  border-radius: 999px;
+  background: var(--dash-track);
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.dash-pills__indicator {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0;
+  border-radius: 999px;
+  background: var(--dash-pill-bg);
+  box-shadow: var(--dash-pill-shadow);
+  pointer-events: none;
+
+  .dash-pills.is-ready & {
+    transition:
+      transform 320ms var(--dash-ease),
+      width 320ms var(--dash-ease);
+  }
+}
+
+.dash-pills__tab {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dash-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 200ms var(--dash-ease);
+
+  &:hover {
+    color: var(--dash-text);
+  }
+
+  &.is-active {
+    color: var(--dash-text);
+    font-weight: 700;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dash-series-1);
+    outline-offset: -2px;
   }
 }
 
@@ -579,7 +649,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dash-body {
+  .dash-body,
+  .dash-pills__tab,
+  .dash-pills.is-ready .dash-pills__indicator {
     transition: none;
   }
 }
