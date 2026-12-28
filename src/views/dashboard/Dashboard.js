@@ -54,6 +54,12 @@ const formatTanggal = (iso) => {
   return `${d} ${BULAN_PANJANG[m - 1]} ${y}`
 }
 
+// dd/mm/yy (hh:mm), for when the figures were read
+const formatPosisi = (iso, time) => {
+  const [y, m, d] = iso.split('-')
+  return `${d}/${m}/${y.slice(2)}${time ? ` (${time})` : ''}`
+}
+
 const monthOptions = () => {
   const now = new Date()
   return Array.from({ length: 24 }, (_, i) => {
@@ -466,6 +472,7 @@ const RankBars = ({
   afterHeader = 'Keterangan',
   labelMax = 24,
   labelsAbove = false,
+  id,
 }) => {
   const colors = shadeScale(tokens.seqStart, tokens.seqEnd, rows.length).map(
     (c, i) => rows[i].color || c,
@@ -540,6 +547,7 @@ const RankBars = ({
   return (
     <>
       <div
+        id={id}
         className="dash-bars"
         style={{ height: rows.length * (labelsAbove ? 64 : 46) + 36 }}
         aria-hidden="true"
@@ -614,13 +622,13 @@ const CabangSales = ({ perCabang, total, monthLabel, tokens }) => {
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-// Branch picker as pills: the highlight slides to the chosen branch. Arrow keys
-// move focus, Enter/Space picks, so browsing does not refetch on every key.
-const CabangTabs = ({ value, options, onChange, controls }) => {
+// Pill tabs: the highlight slides to the chosen pill. Arrow keys move focus,
+// Enter/Space picks, so browsing does not refetch on every key.
+// items: [{ value, label }]
+const PillTabs = ({ items, value, onChange, label, controls, compact = false }) => {
   const listRef = useRef(null)
   const [indicator, setIndicator] = useState(null)
   const [ready, setReady] = useState(false)
-  const items = useMemo(() => [{ kode: '', nama: 'Semua cabang' }, ...options], [options])
 
   const measure = useCallback(() => {
     const active = listRef.current?.querySelector('[aria-selected="true"]')
@@ -681,9 +689,9 @@ const CabangTabs = ({ value, options, onChange, controls }) => {
   return (
     <div
       ref={listRef}
-      className={`dash-pills ${ready ? 'is-ready' : ''}`}
+      className={`dash-pills ${compact ? 'dash-pills--compact' : ''} ${ready ? 'is-ready' : ''}`}
       role="tablist"
-      aria-label="Cabang"
+      aria-label={label}
       onKeyDown={onKeyDown}
     >
       {indicator && (
@@ -693,24 +701,43 @@ const CabangTabs = ({ value, options, onChange, controls }) => {
           style={{ width: indicator.width, transform: `translateX(${indicator.left}px)` }}
         />
       )}
-      {items.map((c) => {
-        const selected = c.kode === value
+      {items.map((item) => {
+        const selected = item.value === value
         return (
           <button
-            key={c.kode || '__all'}
+            key={item.value === '' ? '__all' : item.value}
             type="button"
             role="tab"
             aria-selected={selected}
             aria-controls={controls}
             tabIndex={selected ? 0 : -1}
             className={`dash-pills__tab ${selected ? 'is-active' : ''}`}
-            onClick={() => onChange(c.kode)}
+            onClick={() => onChange(item.value)}
           >
-            {c.nama}
+            {item.label}
           </button>
         )
       })}
     </div>
+  )
+}
+
+const TOP_N_OPTIONS = [
+  { value: 5, label: '5 teratas' },
+  { value: 10, label: '10 teratas' },
+]
+
+// Branch picker: "Semua cabang" followed by every cabang
+const CabangTabs = ({ value, options, onChange, controls }) => {
+  const items = useMemo(
+    () => [
+      { value: '', label: 'Semua cabang' },
+      ...options.map((c) => ({ value: c.kode, label: c.nama })),
+    ],
+    [options],
+  )
+  return (
+    <PillTabs items={items} value={value} onChange={onChange} label="Cabang" controls={controls} />
   )
 }
 
@@ -1212,9 +1239,9 @@ const ProblemOutletSettings = ({ visible, onClose, onSaved }) => {
                   value={
                     draft.customer
                       ? {
-                          value: draft.customer.kodeLgn,
-                          label: `${draft.customer.namaLgn} (${draft.customer.kodeLgn})`,
-                        }
+                        value: draft.customer.kodeLgn,
+                        label: `${draft.customer.namaLgn} (${draft.customer.kodeLgn})`,
+                      }
                       : null
                   }
                   onChange={pickCustomer}
@@ -1473,6 +1500,7 @@ const Dashboard = () => {
   const [error, setError] = useState('')
   const [showTargets, setShowTargets] = useState(false)
   const [showOutlets, setShowOutlets] = useState(false)
+  const [topProdukN, setTopProdukN] = useState(5)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -1485,7 +1513,7 @@ const Dashboard = () => {
     } catch (err) {
       setError(
         err.response?.data?.error ||
-          'Data dashboard tidak dapat dimuat. Periksa koneksi lalu coba lagi.',
+        'Data dashboard tidak dapat dimuat. Periksa koneksi lalu coba lagi.',
       )
     } finally {
       setLoading(false)
@@ -1519,10 +1547,10 @@ const Dashboard = () => {
   )
   const watchlist = data?.outletBermasalah?.outlets?.length
     ? {
-        outlets: watchedOutlets.length,
-        faktur: watchedOutlets.reduce((s, o) => s + o.fakturOutstanding, 0),
-        sisa: watchedOutlets.reduce((s, o) => s + o.sisa, 0),
-      }
+      outlets: watchedOutlets.length,
+      faktur: watchedOutlets.reduce((s, o) => s + o.fakturOutstanding, 0),
+      sisa: watchedOutlets.reduce((s, o) => s + o.sisa, 0),
+    }
     : null
 
   // Satoria and watched invoices move out of their aging bucket into their own rows, so each
@@ -1576,9 +1604,6 @@ const Dashboard = () => {
           <h1 className="dash-title">Ringkasan bisnis</h1>
           <p className="dash-subtitle">
             {user?.FullName ? `Halo, ${user.FullName}. ` : ''}
-            {data
-              ? `${scopeName}, data per ${formatTanggal(data.period.asOfDate)}.`
-              : 'Memuat data…'}
           </p>
         </div>
         <div className="dash-filters">
@@ -1625,10 +1650,12 @@ const Dashboard = () => {
               <header className="dash-target__head">
                 <div>
                   <h2 id="dash-target-title" className="dash-panel__title">
-                    Target vs pencapaian
+                    Target vs Pencapaian
                   </h2>
                   <p className="dash-panel__note">
-                    {monthLabel}, {scopeName.toLowerCase()}
+                    {data
+                      ? ` Data per ${formatPosisi(data.period.asOfDate, data.period.asOfTime)}`
+                      : 'Memuat data…'}
                   </p>
                 </div>
                 {target.canEdit && (
@@ -1667,19 +1694,46 @@ const Dashboard = () => {
 
             <SalesMix trend={p.trend} month={data.period.month} tokens={tokens} />
 
-            {data.scope.cabang.length !== 1 && (
-              <CabangSales
-                perCabang={p.perCabang}
-                total={p.penjualan}
-                monthLabel={monthLabel}
-                tokens={tokens}
-              />
-            )}
+            <Panel
+              title="Produk terlaris"
+              note={`${topProdukN} teratas menurut nilai penjualan, ${monthLabel}`}
+              action={
+                p.topProduk.length > 5 && (
+                  <PillTabs
+                    items={TOP_N_OPTIONS}
+                    value={topProdukN}
+                    onChange={setTopProdukN}
+                    label="Jumlah produk"
+                    controls="dash-top-produk"
+                    compact
+                  />
+                )
+              }
+            >
+              {p.topProduk.length === 0 ? (
+                <p className="dash-empty">Belum ada penjualan di periode ini.</p>
+              ) : (
+                <RankBars
+                  id="dash-top-produk"
+                  rows={p.topProduk.slice(0, topProdukN).map((r, i) => ({
+                    key: r.kode,
+                    label: `${i + 1}. ${r.nama}`,
+                    value: r.penjualan,
+                    after: shareOf(r.penjualan, p.penjualan),
+                    detail: `Kode ${r.kode}`,
+                  }))}
+                  tokens={tokens}
+                  caption={`Produk terlaris, ${monthLabel}`}
+                  labelsAbove
+                  afterHeader="Porsi dari total penjualan"
+                />
+              )}
+            </Panel>
 
             {ar && (
               <Panel
                 title="Umur piutang"
-                note={`Menurut hari lewat jatuh tempo, posisi ${formatTanggal(ar.asOf)}. ${count(ar.faktur)} faktur belum lunas.`}
+                note={`Menurut hari lewat jatuh tempo, posisi ${formatPosisi(ar.asOf, data.period.asOfTime)}. ${count(ar.faktur)} faktur belum lunas.`}
               >
                 <RankBars
                   rows={[
@@ -1695,32 +1749,32 @@ const Dashboard = () => {
                     })),
                     ...(satoria
                       ? [
-                          {
-                            key: '__satoria',
-                            label: 'Piutang Satoria Group',
-                            value: satoria.total,
-                            after: shareOf(satoria.total, ar.total),
-                            detail: `${count(satoria.faktur)} faktur outstanding`,
-                            color: tokens.group,
-                          },
-                        ]
+                        {
+                          key: '__satoria',
+                          label: 'Piutang Satoria Group',
+                          value: satoria.total,
+                          after: shareOf(satoria.total, ar.total),
+                          detail: `${count(satoria.faktur)} faktur outstanding`,
+                          color: tokens.group,
+                        },
+                      ]
                       : []),
                     ...(watchlist
                       ? [
-                          {
-                            key: '__pantauan',
-                            label: 'Outlet dalam pantauan',
-                            value: watchlist.sisa,
-                            after: shareOf(watchlist.sisa, ar.total),
-                            detail: `${count(watchlist.outlets)} outlet, ${count(watchlist.faktur)} faktur outstanding`,
-                            color: tokens.series2,
-                          },
-                        ]
+                        {
+                          key: '__pantauan',
+                          label: 'Outlet dalam pantauan',
+                          value: watchlist.sisa,
+                          after: shareOf(watchlist.sisa, ar.total),
+                          detail: `${count(watchlist.outlets)} outlet, ${count(watchlist.faktur)} faktur outstanding`,
+                          color: tokens.series2,
+                        },
+                      ]
                       : []),
                   ]}
                   labelMax={28}
                   tokens={tokens}
-                  caption={`Umur piutang, posisi ${formatTanggal(ar.asOf)}`}
+                  caption={`Umur piutang, posisi ${formatPosisi(ar.asOf, data.period.asOfTime)}`}
                   afterHeader="Porsi dari piutang"
                 />
                 <p className="dash-foot">
@@ -1730,6 +1784,10 @@ const Dashboard = () => {
                     ` ${[satoria && 'Piutang Satoria Group', watchlist && 'faktur outlet dalam pantauan'].filter(Boolean).join(' dan ')} dipisahkan dari baris umurnya, jadi tidak terhitung dua kali. Total lewat jatuh tempo tetap termasuk piutang tersebut.`}
                 </p>
               </Panel>
+            )}
+
+            {data.outletBermasalah && (
+              <ProblemOutlets data={data.outletBermasalah} onEdit={() => setShowOutlets(true)} />
             )}
 
             <Panel title="Penjualan per grup pelanggan" note={monthLabel}>
@@ -1750,32 +1808,14 @@ const Dashboard = () => {
               )}
             </Panel>
 
-            {data.outletBermasalah && (
-              <ProblemOutlets data={data.outletBermasalah} onEdit={() => setShowOutlets(true)} />
+            {data.scope.cabang.length !== 1 && (
+              <CabangSales
+                perCabang={p.perCabang}
+                total={p.penjualan}
+                monthLabel={monthLabel}
+                tokens={tokens}
+              />
             )}
-
-            <Panel
-              title="Produk terlaris"
-              note={`10 teratas menurut nilai penjualan, ${monthLabel}`}
-            >
-              {p.topProduk.length === 0 ? (
-                <p className="dash-empty">Belum ada penjualan di periode ini.</p>
-              ) : (
-                <RankBars
-                  rows={p.topProduk.map((r, i) => ({
-                    key: r.kode,
-                    label: `${i + 1}. ${r.nama}`,
-                    value: r.penjualan,
-                    after: shareOf(r.penjualan, p.penjualan),
-                    detail: `Kode ${r.kode}`,
-                  }))}
-                  tokens={tokens}
-                  caption={`Produk terlaris, ${monthLabel}`}
-                  labelsAbove
-                  afterHeader="Porsi dari total penjualan"
-                />
-              )}
-            </Panel>
 
             <Panel
               title="Pelanggan teratas"

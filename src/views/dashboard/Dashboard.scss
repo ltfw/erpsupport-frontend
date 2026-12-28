@@ -97,6 +97,22 @@
   }
 }
 
+.dash-pills--compact {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.2rem;
+
+  .dash-pills__tab {
+    padding: 0.25rem 0.75rem;
+    font-size: 0.8125rem;
+  }
+
+  .dash-pills__indicator {
+    top: 0.2rem;
+    bottom: 0.2rem;
+  }
+}
+
 .dash-pills__indicator {
   position: absolute;
   top: 0.25rem;
