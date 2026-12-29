@@ -1,28 +1,33 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  CButton,
-  CFormInput,
-  CTable,
-  CTableHead,
-  CTableRow,
-  CTableHeaderCell,
-  CTableBody,
-  CTableDataCell,
-  CRow,
-  CFormSelect,
-  CCol,
-  CCard,
-  CCardHeader,
-  CCardBody,
-} from '@coreui/react'
-import CIcon from '@coreui/icons-react'
-import { cilDescription } from '@coreui/icons'
+import { FileText, RefreshCw, Search } from 'lucide-react'
 import axios from 'axios'
 import SupplierSelector from '../modals/SupplierSelector'
 import Pagination from '../../components/Pagination'
 import { formatRupiahWithoutDecimal } from '../../utils/Number'
-import DatePicker from '../base/datepicker/DatePicker'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
@@ -48,19 +53,18 @@ const KonfirmasiHutang = () => {
   const [hutangList, setHutangList] = useState([])
   const [totalPages, setTotalPages] = useState(1)
   const [loading, setLoading] = useState(false)
-  const [endDate, setEndDate] = useState(
-    () => {
+  const [endDate, setEndDate] = useState(() => {
     // 1. Check localStorage first
-    const savedDate = localStorage.getItem('konfirmasiHutang_endDate');
+    const savedDate = localStorage.getItem('konfirmasiHutang_endDate')
 
     // 2. If savedDate exists, use it; otherwise, use Jan 1st
     if (savedDate) {
-      return savedDate;
+      return savedDate
     } else {
-      const defaultDate = `${new Date().getFullYear()}-12-01`;
+      const defaultDate = `${new Date().getFullYear()}-12-01`
       // Optional: Save the default to localStorage immediately
-      localStorage.setItem('konfirmasiHutang_endDate', defaultDate);
-      return defaultDate;
+      localStorage.setItem('konfirmasiHutang_endDate', defaultDate)
+      return defaultDate
     }
   })
   const [selectorKey, setSelectorKey] = useState(0)
@@ -75,7 +79,7 @@ const KonfirmasiHutang = () => {
 
     if (search.trim()) params.append('search', search.trim())
     if (selectedSupplier.length > 0) params.append('vendor', selectedSupplier.join(','))
-    
+
     if (endDate) {
       params.append('end_date', endDate)
     }
@@ -142,7 +146,7 @@ const KonfirmasiHutang = () => {
     setSearch('')
     setEndDate('')
     setPage(1)
-    setSelectorKey(prev => prev + 1)
+    setSelectorKey((prev) => prev + 1)
 
     localStorage.removeItem('konfirmasiHutang_search')
     localStorage.removeItem('konfirmasiHutang_endDate')
@@ -167,153 +171,182 @@ const KonfirmasiHutang = () => {
       item.TglTrn,
       item.NamaLgn,
       item.SupplierId || item.CustomerId || item.KodeLgn,
-      index
+      index,
     ].filter(Boolean)
     return parts.join('-') || `row-${index}`
   }
 
-  return (
-    <CRow>
-      <CCol xs={12}>
-        <CCard className="mb-4">
-          <CCardHeader className="d-flex justify-content-between align-items-center">
-            <strong>Data Konfirmasi Hutang Supplier</strong>
-          </CCardHeader>
-          <CCardBody>
-            {/* Filter Row 1: Supplier, Dates, Actions */}
-            <CRow className="g-3 mb-3 align-items-end">
-              <CCol xs={12} md={2}>
-                <SupplierSelector
-                  className="w-100"
-                  key={selectorKey}
-                  mode="all"
-                  selected={selectedSupplier}
-                  onSelect={(items) => {
-                    setSelectedSupplier(items)
-                    try {
-                      localStorage.setItem('konfirmasiHutang_selectedSupplier', JSON.stringify(items))
-                    } catch (err) {
-                      // ignore storage errors
-                    }
-                    setPage(1)
-                  }}
-                />
-              </CCol>
-              {/* <CCol xs={12} md={2}>
-                <DatePicker
-                  label="Tgl Mulai"
-                  value={startDate}
-                  onChange={handleStartDateChange}
-                  placeholder="Pilih tanggal mulai"
-                />
-              </CCol> */}
-              <CCol xs={12} md={2}>
-                <DatePicker
-                  label="Tgl Akhir"
-                  value={endDate}
-                  onChange={handleEndDateChange}
-                  placeholder="Pilih tanggal akhir"
-                />
-              </CCol>
-              <CCol xs={12} md={2}>
-                <CButton color="primary" className="w-100" onClick={handlePrint}>
-                  <CIcon icon={cilDescription} className="me-2" />
-                  Cetak
-                </CButton>
-              </CCol>
-              <CCol xs={12} md={2}>
-                <CButton color="secondary" variant="outline" className="w-100" onClick={handleClearFilter}>
-                  Refresh
-                </CButton>
-              </CCol>
-            </CRow>
+  const headClass = 'text-xs font-semibold tracking-wide text-muted-foreground uppercase'
 
-            {/* Search & Per Page */}
-            <CRow className="g-3 mb-3">
-              <CCol xs={12} md={2}>
-                <CFormSelect value={perPage} onChange={handlePerPageChange}>
-                  <option value="10">10</option>
-                  <option value="25">25</option>
-                  <option value="50">50</option>
-                  <option value="100">100</option>
-                  <option value="10000">Semua</option>
-                </CFormSelect>
-              </CCol>
-              <CCol xs={12} md={10}>
-                <CFormInput
+  return (
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Data Konfirmasi Hutang Supplier</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          {/* Filter Row 1: Supplier, Dates, Actions */}
+          <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Supplier" className="lg:col-span-2">
+              <SupplierSelector
+                className="w-100"
+                key={selectorKey}
+                mode="all"
+                selected={selectedSupplier}
+                onSelect={(items) => {
+                  setSelectedSupplier(items)
+                  try {
+                    localStorage.setItem('konfirmasiHutang_selectedSupplier', JSON.stringify(items))
+                  } catch (err) {
+                    // ignore storage errors
+                  }
+                  setPage(1)
+                }}
+              />
+            </FilterField>
+            {/* <CCol xs={12} md={2}>
+              <DatePicker
+                label="Tgl Mulai"
+                value={startDate}
+                onChange={handleStartDateChange}
+                placeholder="Pilih tanggal mulai"
+              />
+            </CCol> */}
+            <FilterField
+              label="Tgl Akhir"
+              htmlFor="konfirmasi-hutang-end"
+              className="lg:col-span-2"
+            >
+              <Input
+                id="konfirmasi-hutang-end"
+                type="date"
+                value={endDate}
+                onChange={(e) => handleEndDateChange(e.target.value)}
+              />
+            </FilterField>
+            <div className="lg:col-span-2">
+              <Button className="w-full" onClick={handlePrint}>
+                <FileText data-icon="inline-start" aria-hidden="true" />
+                Cetak
+              </Button>
+            </div>
+            <div className="lg:col-span-2">
+              <Button variant="outline" className="w-full" onClick={handleClearFilter}>
+                <RefreshCw data-icon="inline-start" aria-hidden="true" />
+                Refresh
+              </Button>
+            </div>
+          </div>
+
+          {/* Search & Per Page */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField
+              label="Tampilkan"
+              htmlFor="konfirmasi-hutang-per-page"
+              className="lg:col-span-2"
+            >
+              <Select
+                value={String(perPage)}
+                onValueChange={(value) => handlePerPageChange({ target: { value } })}
+              >
+                <SelectTrigger id="konfirmasi-hutang-per-page" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="25">25</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
+                    <SelectItem value="10000">Semua</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField label="Cari" htmlFor="konfirmasi-hutang-search" className="lg:col-span-10">
+              <InputGroup>
+                <InputGroupAddon>
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="konfirmasi-hutang-search"
                   type="search"
                   placeholder="Cari nama supplier atau no faktur..."
                   value={search}
                   onChange={handleSearchChange}
                 />
-              </CCol>
-            </CRow>
+              </InputGroup>
+            </FilterField>
+          </div>
 
-            {/* Table */}
-            <div className="table-responsive">
-              <CTable hover striped bordered responsive>
-                <CTableHead color="light">
-                  <CTableRow>
-                    <CTableHeaderCell className="text-center">No</CTableHeaderCell>
-                    <CTableHeaderCell>Nama Langganan</CTableHeaderCell>
-                    <CTableHeaderCell>No Faktur</CTableHeaderCell>
-                    <CTableHeaderCell>No Faktur Supplier</CTableHeaderCell>
-                    <CTableHeaderCell>Tanggal Transaksi</CTableHeaderCell>
-                    <CTableHeaderCell>Jatuh Tempo</CTableHeaderCell>
-                    <CTableHeaderCell>Overdue</CTableHeaderCell>
-                    <CTableHeaderCell className="text-end">Nominal</CTableHeaderCell>
-                  </CTableRow>
-                </CTableHead>
-                <CTableBody>
-                  {loading ? (
-                    <CTableRow>
-                      <CTableDataCell colSpan={8} className="text-center">
-                        Loading...
-                      </CTableDataCell>
-                    </CTableRow>
-                  ) : hutangList.length === 0 ? (
-                    <CTableRow>
-                      <CTableDataCell colSpan={8} className="text-center text-muted">
-                        Tidak ada data hutang yang ditemukan
-                      </CTableDataCell>
-                    </CTableRow>
-                  ) : (
-                    hutangList.map((item, idx) => (
-                      <CTableRow key={getRowKey(item, idx)}>
-                        <CTableDataCell className="text-center">
-                          {idx + 1 + (page - 1) * perPage}
-                        </CTableDataCell>
-                        <CTableDataCell>{item.NamaLgn || '-'}</CTableDataCell>
-                        <CTableDataCell>{item.NoFaktur || '-'}</CTableDataCell>
-                        <CTableDataCell>{item.NoFakturSupplier || '-'}</CTableDataCell>
-                        <CTableDataCell>{item.TglTrn || '-'}</CTableDataCell>
-                        <CTableDataCell>{item.TglJthTmp || '-'}</CTableDataCell>
-                        <CTableDataCell>{item.UmurHutang ?? '-'}</CTableDataCell>
-                        <CTableDataCell className="text-end text-nowrap">
-                          {formatRupiahWithoutDecimal(item.Nominal)}
-                        </CTableDataCell>
-                      </CTableRow>
-                    ))
-                  )}
-                </CTableBody>
-              </CTable>
-            </div>
+          {/* Table */}
+          <div className="overflow-hidden rounded-lg border">
+            <Table>
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  <TableHead className={cn(headClass, 'text-center')}>No</TableHead>
+                  <TableHead className={headClass}>Nama Langganan</TableHead>
+                  <TableHead className={headClass}>No Faktur</TableHead>
+                  <TableHead className={headClass}>No Faktur Supplier</TableHead>
+                  <TableHead className={headClass}>Tanggal Transaksi</TableHead>
+                  <TableHead className={headClass}>Jatuh Tempo</TableHead>
+                  <TableHead className={headClass}>Overdue</TableHead>
+                  <TableHead className={cn(headClass, 'text-right')}>Nominal</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                      Loading...
+                    </TableCell>
+                  </TableRow>
+                ) : hutangList.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8}>
+                      <Empty className="border-0 p-6">
+                        <EmptyHeader>
+                          <EmptyTitle>Tidak ada data hutang yang ditemukan</EmptyTitle>
+                        </EmptyHeader>
+                      </Empty>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  hutangList.map((item, idx) => (
+                    <TableRow key={getRowKey(item, idx)}>
+                      <TableCell className="text-center tabular-nums">
+                        {idx + 1 + (page - 1) * perPage}
+                      </TableCell>
+                      <TableCell>{item.NamaLgn || '-'}</TableCell>
+                      <TableCell>{item.NoFaktur || '-'}</TableCell>
+                      <TableCell>{item.NoFakturSupplier || '-'}</TableCell>
+                      <TableCell>{item.TglTrn || '-'}</TableCell>
+                      <TableCell>{item.TglJthTmp || '-'}</TableCell>
+                      <TableCell className="tabular-nums">{item.UmurHutang ?? '-'}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap tabular-nums">
+                        {formatRupiahWithoutDecimal(item.Nominal)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
 
-            {/* Pagination */}
-            {!loading && hutangList.length > 0 && (
-              <div className="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-3">
-                <div className="text-muted small">
-                  Menampilkan {(page - 1) * perPage + 1} -{' '}
-                  {Math.min(page * perPage, (totalPages - 1) * perPage + hutangList.length)} dari{' '}
-                  {totalPages > 1 ? 'banyak' : hutangList.length} data
-                </div>
-                <Pagination page={page} totalPages={totalPages} setPage={handlePageChange} />
+          {/* Pagination */}
+          {!loading && hutangList.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="text-sm text-muted-foreground">
+                Menampilkan {(page - 1) * perPage + 1} -{' '}
+                {Math.min(page * perPage, (totalPages - 1) * perPage + hutangList.length)} dari{' '}
+                {totalPages > 1 ? 'banyak' : hutangList.length} data
               </div>
-            )}
-          </CCardBody>
-        </CCard>
-      </CCol>
-    </CRow>
+              <Pagination page={page} totalPages={totalPages} setPage={handlePageChange} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

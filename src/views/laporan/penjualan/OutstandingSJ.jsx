@@ -1,24 +1,12 @@
 import { useEffect, useState, useCallback } from 'react'
 import pdfMake from 'pdfmake/build/pdfmake'
 import 'pdfmake/build/vfs_fonts'
-import {
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CDropdown,
-  CDropdownItem,
-  CDropdownMenu,
-  CDropdownToggle,
-  CRow,
-} from '@coreui/react'
+import { ChevronDown, FileSpreadsheet, FileText, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import { DataTable } from 'src/components'
 import axios from 'axios'
-import CIcon from '@coreui/icons-react'
-import { cilPencil, cilPrint, cilSpreadsheet, cilTrash } from '@coreui/icons'
 import {
   formatDateToDDMMYYYY,
   getCurrentDateFormatted,
@@ -27,7 +15,18 @@ import {
 import CabangSelector from '../../modals/CabangSelector'
 import SupplierSelector from '../../modals/SupplierSelector'
 import BarangSelector from '../../modals/BarangSelector'
-import DatePicker from '../../base/datepicker/DatePicker'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
@@ -63,9 +62,30 @@ const OutstandingSJ = () => {
     { name: 'Nama Customer', selector: (row) => row.NamaLgn, sortable: true },
     { name: 'Nama Barang', selector: (row) => row.NamaBarang, sortable: true, wrap: true },
     { name: 'Satuan', selector: (row) => row.SatuanNs, sortable: true, wrap: true },
-    { name: 'Qty Kirim', selector: (row) => row.Qty, sortable: true, wrap: true, right: true, format: row => formatThousand(row.Qty) },
-    { name: 'Harga', selector: (row) => row.Hna, sortable: true, wrap: true, right: true, format: row => formatThousand(row.Qty) },
-    { name: 'Total', selector: (row) => row.Total, sortable: true, wrap: true, right: true, format: row => formatThousand(row.Qty) },
+    {
+      name: 'Qty Kirim',
+      selector: (row) => row.Qty,
+      sortable: true,
+      wrap: true,
+      right: true,
+      format: (row) => formatThousand(row.Qty),
+    },
+    {
+      name: 'Harga',
+      selector: (row) => row.Hna,
+      sortable: true,
+      wrap: true,
+      right: true,
+      format: (row) => formatThousand(row.Qty),
+    },
+    {
+      name: 'Total',
+      selector: (row) => row.Total,
+      sortable: true,
+      wrap: true,
+      right: true,
+      format: (row) => formatThousand(row.Qty),
+    },
     { name: 'Salesman', selector: (row) => row.NamaSales, sortable: true, wrap: true },
   ]
 
@@ -83,7 +103,7 @@ const OutstandingSJ = () => {
       const response = await axios.get(`${ENDPOINT_URL}sales/outstandingsj?${params.toString()}`)
       return { data: response.data.data, total: response.data.pagination.total }
     },
-    []
+    [],
   )
 
   const loadDataOutstandingSJ = useCallback(
@@ -91,14 +111,21 @@ const OutstandingSJ = () => {
       setLoading(true)
       setPage(page)
       try {
-        const fetchData = await fetchOutstandingSJ(page, perPage, keyword, cabangIds, supplierIds, endDate)
+        const fetchData = await fetchOutstandingSJ(
+          page,
+          perPage,
+          keyword,
+          cabangIds,
+          supplierIds,
+          endDate,
+        )
         setData(fetchData.data)
         setTotalRows(fetchData.total)
       } finally {
         setLoading(false)
       }
     },
-    [fetchOutstandingSJ]
+    [fetchOutstandingSJ],
   )
 
   // ---- Load once on mount + when filters/search change ----
@@ -133,7 +160,7 @@ const OutstandingSJ = () => {
         selectedSupplier,
         endDate,
       )
-      const allData = response.data.map(item => {
+      const allData = response.data.map((item) => {
         if (item.KodeGudang === '03-GUU-02') {
           return { ...item, NamaGudang: 'Gudang Utama-TGR 2 (Gudang Buffer SAI)' }
         }
@@ -252,7 +279,7 @@ const OutstandingSJ = () => {
 
   const exportToPDF = async () => {
     try {
-      document.body.style.cursor = 'wait';
+      document.body.style.cursor = 'wait'
 
       const response = await fetchOutstandingSJ(
         1,
@@ -260,10 +287,10 @@ const OutstandingSJ = () => {
         search,
         selectedCabang,
         selectedSupplier,
-        endDate
-      );
+        endDate,
+      )
 
-      const allData = response.data;
+      const allData = response.data
 
       // Define columns
       const headers = [
@@ -274,12 +301,36 @@ const OutstandingSJ = () => {
         { text: 'No PO', bold: true, fillColor: '#f2f2f2', margin: [0, 5, 0, 5] },
         { text: 'Nama Customer', bold: true, fillColor: '#f2f2f2', margin: [0, 5, 0, 5] },
         { text: 'Nama Barang', bold: true, fillColor: '#f2f2f2', margin: [0, 5, 0, 5] },
-        { text: 'Satuan', bold: true, fillColor: '#f2f2f2', alignment: 'center', margin: [0, 5, 0, 5] },
-        { text: 'Qty', bold: true, fillColor: '#f2f2f2', alignment: 'center', margin: [0, 5, 0, 5] },
-        { text: 'HNA', bold: true, fillColor: '#f2f2f2', alignment: 'center', margin: [0, 5, 0, 5] },
-        { text: 'Total', bold: true, fillColor: '#f2f2f2', alignment: 'center', margin: [0, 5, 0, 5] },
+        {
+          text: 'Satuan',
+          bold: true,
+          fillColor: '#f2f2f2',
+          alignment: 'center',
+          margin: [0, 5, 0, 5],
+        },
+        {
+          text: 'Qty',
+          bold: true,
+          fillColor: '#f2f2f2',
+          alignment: 'center',
+          margin: [0, 5, 0, 5],
+        },
+        {
+          text: 'HNA',
+          bold: true,
+          fillColor: '#f2f2f2',
+          alignment: 'center',
+          margin: [0, 5, 0, 5],
+        },
+        {
+          text: 'Total',
+          bold: true,
+          fillColor: '#f2f2f2',
+          alignment: 'center',
+          margin: [0, 5, 0, 5],
+        },
         { text: 'Salesman', bold: true, fillColor: '#f2f2f2', margin: [0, 5, 0, 5] },
-      ];
+      ]
 
       // Prepare table body
       // Calculate grand totals
@@ -296,34 +347,50 @@ const OutstandingSJ = () => {
           { text: row.PoLanggan ?? '', margin: [0, 5, 0, 5] },
           { text: row.NamaLgn ?? '', margin: [0, 5, 0, 5] },
           { text: row.NamaBarang ?? '', margin: [0, 5, 0, 5] },
-          { text: row.SatuanNs ?? '', margin: [0, 5, 0, 5], alignment: 'center', },
+          { text: row.SatuanNs ?? '', margin: [0, 5, 0, 5], alignment: 'center' },
           { text: formatThousand(row.Qty), alignment: 'right', margin: [0, 5, 0, 5] },
           { text: formatThousand(row.Hna), alignment: 'right', margin: [0, 5, 0, 5] },
           { text: formatThousand(row.Total), alignment: 'right', margin: [0, 5, 0, 5] },
           { text: row.NamaSales ?? '', margin: [0, 5, 0, 5] },
         ]),
         [
-          { text: 'GRAND TOTAL', colSpan: 8, alignment: 'center', bold: true, margin: [0, 5, 0, 5] },
+          {
+            text: 'GRAND TOTAL',
+            colSpan: 8,
+            alignment: 'center',
+            bold: true,
+            margin: [0, 5, 0, 5],
+          },
           ...Array(7).fill({}),
-          { text: formatThousand(grandTotalQty), alignment: 'right', bold: true, margin: [0, 5, 0, 5] },
+          {
+            text: formatThousand(grandTotalQty),
+            alignment: 'right',
+            bold: true,
+            margin: [0, 5, 0, 5],
+          },
           { text: '', margin: [0, 5, 0, 5] },
-          { text: formatThousand(grandTotalTotal), alignment: 'right', bold: true, margin: [0, 5, 0, 5] },
+          {
+            text: formatThousand(grandTotalTotal),
+            alignment: 'right',
+            bold: true,
+            margin: [0, 5, 0, 5],
+          },
           { text: '', margin: [0, 5, 0, 5] },
-        ]
-      ];
+        ],
+      ]
 
       const docDefinition = {
         content: [
           {
             text: 'Laporan Outstanding SJ',
             style: 'header',
-            alignment: 'center'
+            alignment: 'center',
           },
           {
             text: `Periode per ${formatDateToDDMMYYYY(endDate)}`,
             style: 'subheader',
             alignment: 'center',
-            margin: [0, 0, 0, 10]
+            margin: [0, 0, 0, 10],
           },
           {
             text: `Printed at ${getCurrentDateTimeFormatted()} by ${userData?.UserName || '-'}`,
@@ -331,7 +398,7 @@ const OutstandingSJ = () => {
             alignment: 'right',
             margin: [0, 0, 0, 10],
             italics: true,
-            fontSize: 8
+            fontSize: 8,
           },
           {
             columns: [
@@ -342,117 +409,147 @@ const OutstandingSJ = () => {
                 table: {
                   headerRows: 1,
                   widths: 'auto',
-                  body: body
+                  body: body,
                 },
                 layout: {
                   fillColor: function (rowIndex, node, columnIndex) {
-                    return rowIndex === 0 ? '#f2f2f2' : null;
+                    return rowIndex === 0 ? '#f2f2f2' : null
                   },
-                  hLineWidth: function () { return 1 },
-                  vLineWidth: function () { return 1 },
-                  hLineColor: function () { return '#000' },
-                  vLineColor: function () { return '#000' },
-                  paddingLeft: function () { return 4 },
-                  paddingRight: function () { return 4 },
-                  paddingTop: function () { return 4 },
-                  paddingBottom: function () { return 4 },
-                }
+                  hLineWidth: function () {
+                    return 1
+                  },
+                  vLineWidth: function () {
+                    return 1
+                  },
+                  hLineColor: function () {
+                    return '#000'
+                  },
+                  vLineColor: function () {
+                    return '#000'
+                  },
+                  paddingLeft: function () {
+                    return 4
+                  },
+                  paddingRight: function () {
+                    return 4
+                  },
+                  paddingTop: function () {
+                    return 4
+                  },
+                  paddingBottom: function () {
+                    return 4
+                  },
+                },
               },
               { width: '*', text: '' },
             ],
-
-          }
+          },
         ],
         styles: {
           header: {
             fontSize: 16,
             bold: true,
-            margin: [0, 0, 0, 4]
+            margin: [0, 0, 0, 4],
           },
           subheader: {
             fontSize: 12,
-            margin: [0, 0, 0, 10]
+            margin: [0, 0, 0, 10],
           },
           tableExample: {
             fontSize: 8,
-          }
+          },
         },
         pageOrientation: 'landscape',
         pageSize: 'A3',
-      };
+      }
 
-      pdfMake.createPdf(docDefinition).download('Laporan Outstanding SJ per ' + formatDateToDDMMYYYY(endDate) + '.pdf');
+      pdfMake
+        .createPdf(docDefinition)
+        .download('Laporan Outstanding SJ per ' + formatDateToDDMMYYYY(endDate) + '.pdf')
     } catch (error) {
-      alert('Gagal mengunduh PDF!');
-      console.error('Error exporting to PDF:', error);
+      alert('Gagal mengunduh PDF!')
+      console.error('Error exporting to PDF:', error)
     } finally {
-      document.body.style.cursor = 'default';
+      document.body.style.cursor = 'default'
     }
   }
 
   return (
-    <CRow>
-      <CCol xs>
-        <CCard className="mb-4">
-          <CCardHeader>
-            Laporan Outstanding SJ
-            <CDropdown className="float-end">
-              <CDropdownToggle color="warning" size="sm">
-                Export
-              </CDropdownToggle>
-              <CDropdownMenu>
-                <CDropdownItem onClick={exportToExcel}>
-                  <CIcon icon={cilSpreadsheet} className="me-2" />
-                  Excel
-                </CDropdownItem>
-                <CDropdownItem onClick={exportToPDF}>
-                  <CIcon icon={cilPrint} className="me-2" />
-                  Pdf
-                </CDropdownItem>
-              </CDropdownMenu>
-            </CDropdown>
-          </CCardHeader>
-          <CCardBody>
-            <div className="mb-3">
-              <CRow>
-                <CCol xs={12} sm={2} className="d-grid">
-                  <CabangSelector onSelect={setSelectedCabang} />
-                </CCol>
-                <CCol xs={12} sm={2} className="d-grid">
-                  <SupplierSelector onSelect={setSelectedSupplier} />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <DatePicker onChange={setEndDate} value={endDate} />
-                </CCol>
-              </CRow>
-            </div>
-            <div className="mb-3">
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search by name or code"
-                value={search}
-                onChange={handleSearchChange}
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Laporan Outstanding SJ</CardTitle>
+          <CardAction>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  Export
+                  <ChevronDown aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onSelect={exportToExcel}>
+                    <FileSpreadsheet aria-hidden="true" className="text-success" />
+                    Excel
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={exportToPDF}>
+                    <FileText aria-hidden="true" />
+                    Pdf
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Cabang" className="lg:col-span-2">
+              <CabangSelector onSelect={setSelectedCabang} fullWidth />
+            </FilterField>
+            <FilterField label="Supplier" className="lg:col-span-2">
+              <SupplierSelector onSelect={setSelectedSupplier} fullWidth />
+            </FilterField>
+            <FilterField label="Tanggal" htmlFor="outstanding-sj-end" className="lg:col-span-2">
+              <Input
+                id="outstanding-sj-end"
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
               />
-            </div>
+            </FilterField>
+            <FilterField label="Search" htmlFor="outstanding-sj-search" className="lg:col-span-12">
+              <InputGroup>
+                <InputGroupAddon>
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="outstanding-sj-search"
+                  type="text"
+                  placeholder="Search by name or code"
+                  value={search}
+                  onChange={handleSearchChange}
+                />
+              </InputGroup>
+            </FilterField>
+          </div>
 
-            <DataTable
-              dense
-              title="Daftar Outstanding SJ"
-              columns={column}
-              data={data}
-              progressPending={loading}
-              pagination
-              paginationServer
-              paginationTotalRows={totalRows}
-              onChangeRowsPerPage={handlePerRowsChange}
-              onChangePage={handlePageChange}
-              button
-            />
-          </CCardBody>
-        </CCard>
-      </CCol>
-    </CRow>
+          <DataTable
+            dense
+            title="Daftar Outstanding SJ"
+            columns={column}
+            data={data}
+            progressPending={loading}
+            pagination
+            paginationServer
+            paginationTotalRows={totalRows}
+            onChangeRowsPerPage={handlePerRowsChange}
+            onChangePage={handlePageChange}
+            button
+          />
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

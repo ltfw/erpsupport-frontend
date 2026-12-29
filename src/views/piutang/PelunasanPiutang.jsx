@@ -1,23 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import {
-  CButton,
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CFormInput,
-  CFormLabel,
-  CFormSelect,
-  CFormSwitch,
-  CRow,
-  CTable,
-  CTableBody,
-  CTableDataCell,
-  CTableFoot,
-  CTableHead,
-  CTableHeaderCell,
-  CTableRow,
-} from '@coreui/react'
+import { FileSpreadsheet } from 'lucide-react'
 import axios from 'axios'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
@@ -27,6 +9,30 @@ import { id as localeId } from 'date-fns/locale'
 import 'react-datepicker/dist/react-datepicker.css'
 import Pagination from '../../components/Pagination'
 import CabangSelector from '../modals/CabangSelector'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 
 registerLocale('id', localeId)
 
@@ -206,8 +212,8 @@ const PelunasanPiutang = () => {
     setPage(1)
   }
 
-  const handleIncludeBuktiPelunasanChange = (e) => {
-    const value = e.target.checked
+  const handleIncludeBuktiPelunasanChange = (checked) => {
+    const value = checked
     setIncludeBuktiPelunasan(value)
     localStorage.setItem(`${STORAGE_KEY}_includeBuktiPelunasan`, String(value))
     setPage(1)
@@ -338,199 +344,257 @@ const PelunasanPiutang = () => {
   }
 
   return (
-    <>
-      <CRow>
-        <CCol xs>
-          <CCard className="mb-4">
-            <CCardHeader className="d-flex justify-content-between align-items-center">
-              <span>Laporan Pelunasan Piutang</span>
-              <CButton color="success" size="sm" onClick={exportToExcel}>
-                Export Excel
-              </CButton>
-            </CCardHeader>
-            <CCardBody>
-              <CRow className="g-2 mb-3 align-items-end">
-                <CCol xs={12} sm={2}>
-                  <CFormLabel>Cabang</CFormLabel>
-                  <div className="d-grid">
-                    <CabangSelector
-                      fullWidth
-                      onSelect={handleCabangSelect}
-                      selectedItems={selectedCabang}
-                    />
-                  </div>
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <CFormLabel>Tgl. Awal</CFormLabel>
-                  <DatePicker
-                    selected={parseISO(tglAwal)}
-                    onChange={handleTglAwalChange}
-                    maxDate={parseISO(tglAkhir)}
-                    dateFormat="dd/MM/yyyy"
-                    placeholderText="dd/mm/yyyy"
-                    locale="id"
-                    className="form-control"
-                    wrapperClassName="w-100"
-                    showMonthDropdown
-                    showYearDropdown
-                    dropdownMode="select"
-                  />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <CFormLabel>Tgl. Akhir</CFormLabel>
-                  <DatePicker
-                    selected={parseISO(tglAkhir)}
-                    onChange={handleTglAkhirChange}
-                    minDate={parseISO(tglAwal)}
-                    dateFormat="dd/MM/yyyy"
-                    placeholderText="dd/mm/yyyy"
-                    locale="id"
-                    className="form-control"
-                    wrapperClassName="w-100"
-                    showMonthDropdown
-                    showYearDropdown
-                    dropdownMode="select"
-                  />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <CFormLabel>Tampil</CFormLabel>
-                  <CFormSelect value={perPage} onChange={handlePerPageChange}>
-                    <option value="10">10</option>
-                    <option value="20">20</option>
-                    <option value="50">50</option>
-                    <option value="10000">All</option>
-                  </CFormSelect>
-                </CCol>
-                <CCol xs={12} sm={4}>
-                  <CFormLabel>Nama / Kode Customer</CFormLabel>
-                  <CFormInput
-                    type="text"
-                    placeholder="Search Customer..."
-                    value={search}
-                    onChange={handleSearchChange}
-                  />
-                </CCol>
-              </CRow>
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Laporan Pelunasan Piutang</CardTitle>
+          <CardAction>
+            <Button variant="outline" size="sm" onClick={exportToExcel}>
+              <FileSpreadsheet
+                data-icon="inline-start"
+                aria-hidden="true"
+                className="text-success"
+              />
+              Export Excel
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Cabang" className="lg:col-span-2">
+              <CabangSelector
+                fullWidth
+                onSelect={handleCabangSelect}
+                selectedItems={selectedCabang}
+              />
+            </FilterField>
+            <FilterField
+              label="Tgl. Awal"
+              htmlFor="pelunasan-piutang-tgl-awal"
+              className="lg:col-span-2"
+            >
+              <DatePicker
+                id="pelunasan-piutang-tgl-awal"
+                selected={parseISO(tglAwal)}
+                onChange={handleTglAwalChange}
+                maxDate={parseISO(tglAkhir)}
+                dateFormat="dd/MM/yyyy"
+                placeholderText="dd/mm/yyyy"
+                locale="id"
+                customInput={<Input />}
+                wrapperClassName="w-full"
+                showMonthDropdown
+                showYearDropdown
+                dropdownMode="select"
+              />
+            </FilterField>
+            <FilterField
+              label="Tgl. Akhir"
+              htmlFor="pelunasan-piutang-tgl-akhir"
+              className="lg:col-span-2"
+            >
+              <DatePicker
+                id="pelunasan-piutang-tgl-akhir"
+                selected={parseISO(tglAkhir)}
+                onChange={handleTglAkhirChange}
+                minDate={parseISO(tglAwal)}
+                dateFormat="dd/MM/yyyy"
+                placeholderText="dd/mm/yyyy"
+                locale="id"
+                customInput={<Input />}
+                wrapperClassName="w-full"
+                showMonthDropdown
+                showYearDropdown
+                dropdownMode="select"
+              />
+            </FilterField>
+            <FilterField
+              label="Tampil"
+              htmlFor="pelunasan-piutang-per-page"
+              className="lg:col-span-2"
+            >
+              <Select
+                value={String(perPage)}
+                onValueChange={(value) => handlePerPageChange({ target: { value } })}
+              >
+                <SelectTrigger id="pelunasan-piutang-per-page" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="10000">All</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField
+              label="Nama / Kode Customer"
+              htmlFor="pelunasan-piutang-search"
+              className="lg:col-span-4"
+            >
+              <Input
+                id="pelunasan-piutang-search"
+                type="text"
+                placeholder="Search Customer..."
+                value={search}
+                onChange={handleSearchChange}
+              />
+            </FilterField>
+          </div>
 
-              <div className="d-flex justify-content-between align-items-center gap-3 mb-2">
-                <div className="small text-muted">
-                  {includeBuktiPelunasan
-                    ? 'No. bukti pelunasan ikut tampil sebagai baris tersendiri. Nilainya sudah terhitung juga di baris fakturnya, jadi kolom total jadi dobel. Pakai hanya untuk penelusuran.'
-                    : 'Baris yang nomornya adalah no. bukti pelunasan (bukan no. faktur) disembunyikan.'}
-                </div>
-                <CFormSwitch
-                  id="includeBuktiPelunasan"
-                  className="flex-shrink-0 mb-0"
-                  label="Tampilkan no. bukti pelunasan"
-                  checked={includeBuktiPelunasan}
-                  onChange={handleIncludeBuktiPelunasanChange}
-                />
-              </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-sm text-muted-foreground">
+              {includeBuktiPelunasan
+                ? 'No. bukti pelunasan ikut tampil sebagai baris tersendiri. Nilainya sudah terhitung juga di baris fakturnya, jadi kolom total jadi dobel. Pakai hanya untuk penelusuran.'
+                : 'Baris yang nomornya adalah no. bukti pelunasan (bukan no. faktur) disembunyikan.'}
+            </div>
+            <Field orientation="horizontal" className="w-auto shrink-0 gap-2">
+              <Switch
+                id="includeBuktiPelunasan"
+                checked={includeBuktiPelunasan}
+                onCheckedChange={handleIncludeBuktiPelunasanChange}
+              />
+              <FieldLabel htmlFor="includeBuktiPelunasan">Tampilkan no. bukti pelunasan</FieldLabel>
+            </Field>
+          </div>
 
-              <div className="table-responsive">
-                <CTable hover striped bordered small>
-                  <CTableHead>
-                    <CTableRow className="text-center align-middle">
-                      <CTableHeaderCell scope="col">No</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">Kode Cbg</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">Nama Cabang</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">Kode Customer</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">Tipe Tagihan</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">Badan Usaha</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">Nama Customer</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">Customer Group</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">Kode Rayon</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">Salesman</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">No Faktur</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">Tgl Pelunasan</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">Nilai Pembayaran</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">SSP</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">Total</CTableHeaderCell>
-                    </CTableRow>
-                  </CTableHead>
-                  <CTableBody>
-                    {loading && (
-                      <CTableRow>
-                        <CTableDataCell colSpan={15} className="text-center py-4">
-                          Memuat data...
-                        </CTableDataCell>
-                      </CTableRow>
-                    )}
+          <div className="overflow-hidden rounded-lg border">
+            <Table>
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    No
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    Kode Cbg
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    Nama Cabang
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    Kode Customer
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    Tipe Tagihan
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    Badan Usaha
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    Nama Customer
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    Customer Group
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    Kode Rayon
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    Salesman
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    No Faktur
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    Tgl Pelunasan
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    Nilai Pembayaran
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    SSP
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    Total
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading && (
+                  <TableRow>
+                    <TableCell colSpan={15} className="py-4 text-center">
+                      Memuat data...
+                    </TableCell>
+                  </TableRow>
+                )}
 
-                    {!loading && data.length === 0 && (
-                      <CTableRow>
-                        <CTableDataCell colSpan={15} className="text-center py-4">
-                          Tidak ada data
-                        </CTableDataCell>
-                      </CTableRow>
-                    )}
+                {!loading && data.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={15} className="py-4 text-center">
+                      <Empty className="border-0 p-6">
+                        <EmptyHeader>
+                          <EmptyTitle>Tidak ada data</EmptyTitle>
+                        </EmptyHeader>
+                      </Empty>
+                    </TableCell>
+                  </TableRow>
+                )}
 
-                    {!loading &&
-                      data.map((item, idx) => (
-                        <CTableRow key={`${item.KodeCbg}-${item.NoFaktur}-${idx}`}>
-                          <CTableDataCell className="text-center">
-                            {idx + 1 + (page - 1) * perPage}
-                          </CTableDataCell>
-                          <CTableDataCell className="text-center">{item.KodeCbg}</CTableDataCell>
-                          <CTableDataCell>{item.NamaCabang}</CTableDataCell>
-                          <CTableDataCell>{item.KodeCustomer}</CTableDataCell>
-                          <CTableDataCell className="text-center">
-                            {item.TipeTagihan}
-                          </CTableDataCell>
-                          <CTableDataCell>{item.BadanUsaha}</CTableDataCell>
-                          <CTableDataCell>{item.NamaCustomer}</CTableDataCell>
-                          <CTableDataCell>{item.CustomerGroup}</CTableDataCell>
-                          <CTableDataCell>{item.KodeRayon}</CTableDataCell>
-                          <CTableDataCell>{item.Salesman}</CTableDataCell>
-                          <CTableDataCell>{item.NoFaktur}</CTableDataCell>
-                          <CTableDataCell className="text-center">
-                            {formatTanggalISO(item.TglPelunasan)}
-                          </CTableDataCell>
-                          <CTableDataCell className="text-end">
-                            {formatThousand(item.NilaiPembayaran)}
-                          </CTableDataCell>
-                          <CTableDataCell className="text-end">
-                            {formatThousand(item.SSP)}
-                          </CTableDataCell>
-                          <CTableDataCell className="text-end">
-                            {formatThousand(item.Total)}
-                          </CTableDataCell>
-                        </CTableRow>
-                      ))}
-                  </CTableBody>
+                {!loading &&
+                  data.map((item, idx) => (
+                    <TableRow key={`${item.KodeCbg}-${item.NoFaktur}-${idx}`}>
+                      <TableCell className="text-center tabular-nums">
+                        {idx + 1 + (page - 1) * perPage}
+                      </TableCell>
+                      <TableCell className="text-center">{item.KodeCbg}</TableCell>
+                      <TableCell>{item.NamaCabang}</TableCell>
+                      <TableCell>{item.KodeCustomer}</TableCell>
+                      <TableCell className="text-center">{item.TipeTagihan}</TableCell>
+                      <TableCell>{item.BadanUsaha}</TableCell>
+                      <TableCell>{item.NamaCustomer}</TableCell>
+                      <TableCell>{item.CustomerGroup}</TableCell>
+                      <TableCell>{item.KodeRayon}</TableCell>
+                      <TableCell>{item.Salesman}</TableCell>
+                      <TableCell>{item.NoFaktur}</TableCell>
+                      <TableCell className="text-center tabular-nums">
+                        {formatTanggalISO(item.TglPelunasan)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatThousand(item.NilaiPembayaran)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatThousand(item.SSP)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatThousand(item.Total)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
 
-                  {summary && (
-                    <CTableFoot>
-                      <CTableRow className="fw-bold">
-                        <CTableDataCell colSpan={12} className="text-end">
-                          TOTAL
-                        </CTableDataCell>
-                        <CTableDataCell className="text-end">
-                          {formatThousand(summary.NilaiPembayaran)}
-                        </CTableDataCell>
-                        <CTableDataCell className="text-end">
-                          {formatThousand(summary.SSP)}
-                        </CTableDataCell>
-                        <CTableDataCell className="text-end">
-                          {formatThousand(summary.Total)}
-                        </CTableDataCell>
-                      </CTableRow>
-                    </CTableFoot>
-                  )}
-                </CTable>
-              </div>
+              {summary && (
+                <TableFooter>
+                  <TableRow className="font-bold">
+                    <TableCell colSpan={12} className="text-right">
+                      TOTAL
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatThousand(summary.NilaiPembayaran)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatThousand(summary.SSP)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatThousand(summary.Total)}
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
+              )}
+            </Table>
+          </div>
 
-              <div className="d-flex justify-content-between align-items-center mt-3">
-                <div>
-                  <Pagination page={page} totalPages={totalPages} setPage={handlePageChange} />
-                </div>
-                <div className="text-muted small">Total {totalRows} baris pelunasan</div>
-              </div>
-            </CCardBody>
-          </CCard>
-        </CCol>
-      </CRow>
-    </>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <Pagination page={page} totalPages={totalPages} setPage={handlePageChange} />
+            </div>
+            <div className="text-sm text-muted-foreground">Total {totalRows} baris pelunasan</div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

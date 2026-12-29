@@ -1,22 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import {
-  CButton,
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CFormInput,
-  CFormLabel,
-  CFormSelect,
-  CRow,
-  CTable,
-  CTableBody,
-  CTableDataCell,
-  CTableFoot,
-  CTableHead,
-  CTableHeaderCell,
-  CTableRow,
-} from '@coreui/react'
+import { FileSpreadsheet } from 'lucide-react'
 import axios from 'axios'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
@@ -25,6 +8,28 @@ import { id as localeId } from 'date-fns/locale'
 import 'react-datepicker/dist/react-datepicker.css'
 import Pagination from '../../components/Pagination'
 import CabangSelector from '../modals/CabangSelector'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 
 registerLocale('id', localeId)
 
@@ -310,217 +315,271 @@ const EvaluasiAR = () => {
   }
 
   return (
-    <>
-      <CRow>
-        <CCol xs>
-          <CCard className="mb-4">
-            <CCardHeader className="d-flex justify-content-between align-items-center">
-              <span>Evaluasi AR</span>
-              <CButton color="success" size="sm" onClick={exportToExcel}>
-                Export Excel
-              </CButton>
-            </CCardHeader>
-            <CCardBody>
-              <CRow className="g-2 mb-3 align-items-end">
-                <CCol xs={12} sm={2}>
-                  <CFormLabel>Cabang</CFormLabel>
-                  <div className="d-grid">
-                    <CabangSelector
-                      fullWidth
-                      onSelect={handleCabangSelect}
-                      selectedItems={selectedCabang}
-                    />
-                  </div>
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <CFormLabel>Tgl. Awal</CFormLabel>
-                  <DatePicker
-                    selected={parseISO(tglAwal)}
-                    onChange={handleTglAwalChange}
-                    maxDate={parseISO(tglAkhir)}
-                    dateFormat="dd/MM/yyyy"
-                    placeholderText="dd/mm/yyyy"
-                    locale="id"
-                    className="form-control"
-                    wrapperClassName="w-100"
-                    showMonthDropdown
-                    showYearDropdown
-                    dropdownMode="select"
-                  />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <CFormLabel>Tgl. Akhir</CFormLabel>
-                  <DatePicker
-                    selected={parseISO(tglAkhir)}
-                    onChange={handleTglAkhirChange}
-                    minDate={parseISO(tglAwal)}
-                    dateFormat="dd/MM/yyyy"
-                    placeholderText="dd/mm/yyyy"
-                    locale="id"
-                    className="form-control"
-                    wrapperClassName="w-100"
-                    showMonthDropdown
-                    showYearDropdown
-                    dropdownMode="select"
-                  />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <CFormLabel>Tampil</CFormLabel>
-                  <CFormSelect value={perPage} onChange={handlePerPageChange}>
-                    <option value="10">10</option>
-                    <option value="20">20</option>
-                    <option value="50">50</option>
-                    <option value="10000">All</option>
-                  </CFormSelect>
-                </CCol>
-                <CCol xs={12} sm={4}>
-                  <CFormLabel>Nama / Kode Customer</CFormLabel>
-                  <CFormInput
-                    type="text"
-                    placeholder="Search Customer..."
-                    value={search}
-                    onChange={handleSearchChange}
-                  />
-                </CCol>
-              </CRow>
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Evaluasi AR</CardTitle>
+          <CardAction>
+            <Button variant="outline" size="sm" onClick={exportToExcel}>
+              <FileSpreadsheet
+                data-icon="inline-start"
+                aria-hidden="true"
+                className="text-success"
+              />
+              Export Excel
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Cabang" className="lg:col-span-2">
+              <CabangSelector
+                fullWidth
+                onSelect={handleCabangSelect}
+                selectedItems={selectedCabang}
+              />
+            </FilterField>
+            <FilterField label="Tgl. Awal" htmlFor="evaluasi-ar-tgl-awal" className="lg:col-span-2">
+              <DatePicker
+                id="evaluasi-ar-tgl-awal"
+                selected={parseISO(tglAwal)}
+                onChange={handleTglAwalChange}
+                maxDate={parseISO(tglAkhir)}
+                dateFormat="dd/MM/yyyy"
+                placeholderText="dd/mm/yyyy"
+                locale="id"
+                customInput={<Input />}
+                wrapperClassName="w-full"
+                showMonthDropdown
+                showYearDropdown
+                dropdownMode="select"
+              />
+            </FilterField>
+            <FilterField
+              label="Tgl. Akhir"
+              htmlFor="evaluasi-ar-tgl-akhir"
+              className="lg:col-span-2"
+            >
+              <DatePicker
+                id="evaluasi-ar-tgl-akhir"
+                selected={parseISO(tglAkhir)}
+                onChange={handleTglAkhirChange}
+                minDate={parseISO(tglAwal)}
+                dateFormat="dd/MM/yyyy"
+                placeholderText="dd/mm/yyyy"
+                locale="id"
+                customInput={<Input />}
+                wrapperClassName="w-full"
+                showMonthDropdown
+                showYearDropdown
+                dropdownMode="select"
+              />
+            </FilterField>
+            <FilterField label="Tampil" htmlFor="evaluasi-ar-per-page" className="lg:col-span-2">
+              <Select
+                value={String(perPage)}
+                onValueChange={(value) => handlePerPageChange({ target: { value } })}
+              >
+                <SelectTrigger id="evaluasi-ar-per-page" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="10000">All</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField
+              label="Nama / Kode Customer"
+              htmlFor="evaluasi-ar-search"
+              className="lg:col-span-4"
+            >
+              <Input
+                id="evaluasi-ar-search"
+                type="text"
+                placeholder="Search Customer..."
+                value={search}
+                onChange={handleSearchChange}
+              />
+            </FilterField>
+          </div>
 
-              <CRow>
-                <CCol xs={12} sm={6}>
-                  <div className="text-muted small">
-                    * Nilai Saldo Awal Dan Penjualan adalah Nilai Nett + PPn
-                  </div>
-                </CCol>
-              </CRow>
+          <div className="-mt-3 text-sm text-muted-foreground">
+            * Nilai Saldo Awal Dan Penjualan adalah Nilai Nett + PPn
+          </div>
 
-              <div className="table-responsive">
-                <CTable hover striped bordered small>
-                  <CTableHead>
-                    <CTableRow className="text-center align-middle">
-                      <CTableHeaderCell scope="col" rowSpan={2}>
-                        No
-                      </CTableHeaderCell>
-                      <CTableHeaderCell scope="col" rowSpan={2}>
-                        Kode Customer
-                      </CTableHeaderCell>
-                      <CTableHeaderCell scope="col" rowSpan={2}>
-                        Badan Usaha
-                      </CTableHeaderCell>
-                      <CTableHeaderCell scope="col" rowSpan={2}>
-                        Nama Customer
-                      </CTableHeaderCell>
-                      <CTableHeaderCell scope="col" rowSpan={2}>
-                        Customer Group
-                      </CTableHeaderCell>
-                      <CTableHeaderCell scope="col" rowSpan={2}>
-                        TOP
-                      </CTableHeaderCell>
-                      <CTableHeaderCell scope="col" rowSpan={2}>
-                        Cabang
-                      </CTableHeaderCell>
-                      <CTableHeaderCell scope="col" rowSpan={2}>
-                        Saldo Awal
-                      </CTableHeaderCell>
-                      <CTableHeaderCell scope="col" rowSpan={2}>
-                        Penjualan
-                      </CTableHeaderCell>
-                      <CTableHeaderCell scope="col" colSpan={2}>
-                        Pembayaran
-                      </CTableHeaderCell>
-                      <CTableHeaderCell scope="col" rowSpan={2}>
-                        Saldo Akhir
-                      </CTableHeaderCell>
-                    </CTableRow>
-                    <CTableRow className="text-center align-middle">
-                      <CTableHeaderCell scope="col">Tunai</CTableHeaderCell>
-                      <CTableHeaderCell scope="col">SSP</CTableHeaderCell>
-                    </CTableRow>
-                  </CTableHead>
-                  <CTableBody>
-                    {loading && (
-                      <CTableRow>
-                        <CTableDataCell colSpan={12} className="text-center py-4">
-                          Memuat data...
-                        </CTableDataCell>
-                      </CTableRow>
-                    )}
+          <div className="overflow-hidden rounded-lg border">
+            <Table>
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  <TableHead
+                    rowSpan={2}
+                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase border-r text-center"
+                  >
+                    No
+                  </TableHead>
+                  <TableHead
+                    rowSpan={2}
+                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase border-r text-center"
+                  >
+                    Kode Customer
+                  </TableHead>
+                  <TableHead
+                    rowSpan={2}
+                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase border-r text-center"
+                  >
+                    Badan Usaha
+                  </TableHead>
+                  <TableHead
+                    rowSpan={2}
+                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase border-r text-center"
+                  >
+                    Nama Customer
+                  </TableHead>
+                  <TableHead
+                    rowSpan={2}
+                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase border-r text-center"
+                  >
+                    Customer Group
+                  </TableHead>
+                  <TableHead
+                    rowSpan={2}
+                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase border-r text-center"
+                  >
+                    TOP
+                  </TableHead>
+                  <TableHead
+                    rowSpan={2}
+                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase border-r text-center"
+                  >
+                    Cabang
+                  </TableHead>
+                  <TableHead
+                    rowSpan={2}
+                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase border-r text-center"
+                  >
+                    Saldo Awal
+                  </TableHead>
+                  <TableHead
+                    rowSpan={2}
+                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase border-r text-center"
+                  >
+                    Penjualan
+                  </TableHead>
+                  <TableHead
+                    colSpan={2}
+                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase border-b border-r text-center"
+                  >
+                    Pembayaran
+                  </TableHead>
+                  <TableHead
+                    rowSpan={2}
+                    className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center"
+                  >
+                    Saldo Akhir
+                  </TableHead>
+                </TableRow>
+                <TableRow>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase border-r text-center">
+                    Tunai
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase border-r text-center">
+                    SSP
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading && (
+                  <TableRow>
+                    <TableCell colSpan={12} className="py-4 text-center">
+                      Memuat data...
+                    </TableCell>
+                  </TableRow>
+                )}
 
-                    {!loading && data.length === 0 && (
-                      <CTableRow>
-                        <CTableDataCell colSpan={12} className="text-center py-4">
-                          Tidak ada data
-                        </CTableDataCell>
-                      </CTableRow>
-                    )}
+                {!loading && data.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={12} className="py-4 text-center">
+                      <Empty className="border-0 p-6">
+                        <EmptyHeader>
+                          <EmptyTitle>Tidak ada data</EmptyTitle>
+                        </EmptyHeader>
+                      </Empty>
+                    </TableCell>
+                  </TableRow>
+                )}
 
-                    {!loading &&
-                      data.map((item, idx) => (
-                        <CTableRow key={`${item.KodeCustomer}-${idx}`}>
-                          <CTableDataCell className="text-center">
-                            {idx + 1 + (page - 1) * perPage}
-                          </CTableDataCell>
-                          <CTableDataCell>{item.KodeCustomer}</CTableDataCell>
-                          <CTableDataCell>{item.BadanUsaha}</CTableDataCell>
-                          <CTableDataCell>{item.NamaCustomer}</CTableDataCell>
-                          <CTableDataCell>{item.CustomerGroup}</CTableDataCell>
-                          <CTableDataCell>{item.TOP}</CTableDataCell>
-                          <CTableDataCell>{item.Cabang}</CTableDataCell>
-                          <CTableDataCell className="text-end">
-                            {formatThousand(item.SaldoAwal)}
-                          </CTableDataCell>
-                          <CTableDataCell className="text-end">
-                            {formatThousand(item.Penjualan)}
-                          </CTableDataCell>
-                          <CTableDataCell className="text-end">
-                            {formatThousand(item.Tunai)}
-                          </CTableDataCell>
-                          <CTableDataCell className="text-end">
-                            {formatThousand(item.SSP)}
-                          </CTableDataCell>
-                          <CTableDataCell className="text-end">
-                            {formatThousand(item.SaldoAkhir)}
-                          </CTableDataCell>
-                        </CTableRow>
-                      ))}
-                  </CTableBody>
+                {!loading &&
+                  data.map((item, idx) => (
+                    <TableRow key={`${item.KodeCustomer}-${idx}`}>
+                      <TableCell className="text-center tabular-nums">
+                        {idx + 1 + (page - 1) * perPage}
+                      </TableCell>
+                      <TableCell>{item.KodeCustomer}</TableCell>
+                      <TableCell>{item.BadanUsaha}</TableCell>
+                      <TableCell>{item.NamaCustomer}</TableCell>
+                      <TableCell>{item.CustomerGroup}</TableCell>
+                      <TableCell>{item.TOP}</TableCell>
+                      <TableCell>{item.Cabang}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatThousand(item.SaldoAwal)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatThousand(item.Penjualan)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatThousand(item.Tunai)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatThousand(item.SSP)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatThousand(item.SaldoAkhir)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
 
-                  {summary && (
-                    <CTableFoot>
-                      <CTableRow className="fw-bold">
-                        <CTableDataCell colSpan={7} className="text-end">
-                          TOTAL
-                        </CTableDataCell>
-                        <CTableDataCell className="text-end">
-                          {formatThousand(summary.SaldoAwal)}
-                        </CTableDataCell>
-                        <CTableDataCell className="text-end">
-                          {formatThousand(summary.Penjualan)}
-                        </CTableDataCell>
-                        <CTableDataCell className="text-end">
-                          {formatThousand(summary.Tunai)}
-                        </CTableDataCell>
-                        <CTableDataCell className="text-end">
-                          {formatThousand(summary.SSP)}
-                        </CTableDataCell>
-                        <CTableDataCell className="text-end">
-                          {formatThousand(summary.SaldoAkhir)}
-                        </CTableDataCell>
-                      </CTableRow>
-                    </CTableFoot>
-                  )}
-                </CTable>
-              </div>
+              {summary && (
+                <TableFooter>
+                  <TableRow className="font-bold">
+                    <TableCell colSpan={7} className="text-right">
+                      TOTAL
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatThousand(summary.SaldoAwal)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatThousand(summary.Penjualan)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatThousand(summary.Tunai)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatThousand(summary.SSP)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatThousand(summary.SaldoAkhir)}
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
+              )}
+            </Table>
+          </div>
 
-              <div className="d-flex justify-content-between align-items-center mt-3">
-                <div>
-                  <Pagination page={page} totalPages={totalPages} setPage={handlePageChange} />
-                </div>
-                <div className="text-muted small">Total {totalRows} customer</div>
-              </div>
-            </CCardBody>
-          </CCard>
-        </CCol>
-      </CRow>
-    </>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <Pagination page={page} totalPages={totalPages} setPage={handlePageChange} />
+            </div>
+            <div className="text-sm text-muted-foreground">Total {totalRows} customer</div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

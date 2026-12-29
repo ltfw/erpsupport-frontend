@@ -1,24 +1,12 @@
 import { useEffect, useState } from 'react'
 import pdfMake from 'pdfmake/build/pdfmake'
 import 'pdfmake/build/vfs_fonts'
-import {
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CDropdown,
-  CDropdownItem,
-  CDropdownMenu,
-  CDropdownToggle,
-  CRow,
-} from '@coreui/react'
+import { ChevronDown, FileSpreadsheet, FileText } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import { DataTable } from 'src/components'
 import axios from 'axios'
-import CIcon from '@coreui/icons-react'
-import { cilPencil, cilPrint, cilSpreadsheet, cilTrash } from '@coreui/icons'
 import {
   formatDateToDDMMYYYY,
   getCurrentDateFormatted,
@@ -27,7 +15,17 @@ import {
 import CabangSelector from '../../modals/CabangSelector'
 import SupplierSelector from '../../modals/SupplierSelector'
 import BarangSelector from '../../modals/BarangSelector'
-import DatePicker from '../../base/datepicker/DatePicker'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
 const DaftarBarang = () => {
@@ -216,7 +214,7 @@ const DaftarBarang = () => {
         selectedBarang,
         endDate,
       )
-      const allData = response.data.map(item => {
+      const allData = response.data.map((item) => {
         if (item.KodeGudang === '03-GUU-02') {
           return { ...item, NamaGudang: 'Gudang Utama-TGR 2 (Gudang Buffer SAI)' }
         }
@@ -338,7 +336,7 @@ const DaftarBarang = () => {
       )
 
       // Map: If KodeGudang == '03-GUU-02', update NamaGudang
-      const allData = response.data.map(item => {
+      const allData = response.data.map((item) => {
         if (item.KodeGudang === '03-GUU-02') {
           return { ...item, NamaGudang: 'Gudang Utama-TGR 2 (Gudang Buffer SAI)' }
         }
@@ -505,91 +503,99 @@ const DaftarBarang = () => {
   }
 
   return (
-    <>
-      <CRow>
-        <CCol xs>
-          <CCard className="mb-4">
-            <CCardHeader>
-              Laporan Daftar Barang
-              <CDropdown className="float-end">
-                <CDropdownToggle color="warning" size="sm">
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Laporan Daftar Barang</CardTitle>
+          <CardAction>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
                   Export
-                </CDropdownToggle>
-                <CDropdownMenu>
-                  <CDropdownItem onClick={exportToExcel}>
-                    <CIcon icon={cilSpreadsheet} className="me-2" />
+                  <ChevronDown data-icon="inline-end" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onSelect={exportToExcel}>
+                    <FileSpreadsheet aria-hidden="true" className="text-success" />
                     Excel
-                  </CDropdownItem>
-                  <CDropdownItem onClick={exportToPDF}>
-                    <CIcon icon={cilPrint} className="me-2" />
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={exportToPDF}>
+                    <FileText aria-hidden="true" />
                     Pdf
-                  </CDropdownItem>
-                </CDropdownMenu>
-              </CDropdown>
-            </CCardHeader>
-            <CCardBody>
-              <div className="mb-3">
-                <CRow>
-                  <CCol xs={12} sm={2} className="d-grid">
-                    <CabangSelector
-                      onSelect={(items) => {
-                        console.log('Selected items:', items)
-                        setSelectedCabang(items)
-                      }}
-                    />
-                  </CCol>
-                  <CCol xs={12} sm={2} className="d-grid">
-                    <SupplierSelector
-                      onSelect={(items) => {
-                        console.log('Selected items:', items)
-                        setSelectedSupplier(items)
-                      }}
-                    />
-                  </CCol>
-                  <CCol xs={12} sm={2} className="d-grid">
-                    <BarangSelector
-                      onSelect={(items) => {
-                        console.log('Selected items:', items)
-                        setSelectedBarang(items)
-                      }}
-                    />
-                  </CCol>
-                  <CCol xs={12} sm={2}>
-                    <DatePicker onChange={setEndDate} value={endDate} />
-                  </CCol>
-                </CRow>
-              </div>
-              {/* <div className="mb-3">
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Search by name or code"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value)
-                    fetchDaftarBarang(1, e.target.value) // reset to page 1 on search
-                  }}
-                />
-              </div> */}
-
-              <DataTable
-                dense
-                title="Daftar Barang"
-                columns={column}
-                data={data}
-                progressPending={loading}
-                pagination
-                paginationServer
-                paginationTotalRows={totalRows}
-                onChangeRowsPerPage={handlePerRowsChange}
-                onChangePage={handlePageChange}
-                button
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Cabang" className="lg:col-span-2">
+              <CabangSelector
+                onSelect={(items) => {
+                  console.log('Selected items:', items)
+                  setSelectedCabang(items)
+                }}
+                fullWidth
               />
-            </CCardBody>
-          </CCard>
-        </CCol>
-      </CRow>
-    </>
+            </FilterField>
+            <FilterField label="Supplier" className="lg:col-span-2">
+              <SupplierSelector
+                className="w-100"
+                onSelect={(items) => {
+                  console.log('Selected items:', items)
+                  setSelectedSupplier(items)
+                }}
+              />
+            </FilterField>
+            <FilterField label="Barang" className="lg:col-span-2">
+              <BarangSelector
+                onSelect={(items) => {
+                  console.log('Selected items:', items)
+                  setSelectedBarang(items)
+                }}
+              />
+            </FilterField>
+            <FilterField label="Tanggal" htmlFor="daftar-barang-end" className="lg:col-span-2">
+              <Input
+                id="daftar-barang-end"
+                type="date"
+                value={endDate}
+                onChange={(e) => e.target.value && setEndDate(e.target.value)}
+              />
+            </FilterField>
+          </div>
+          {/* <div className="mb-3">
+            <input
+              type="text"
+              className="form-control"
+              placeholder="Search by name or code"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                fetchDaftarBarang(1, e.target.value) // reset to page 1 on search
+              }}
+            />
+          </div> */}
+
+          <DataTable
+            dense
+            title="Daftar Barang"
+            columns={column}
+            data={data}
+            progressPending={loading}
+            pagination
+            paginationServer
+            paginationTotalRows={totalRows}
+            onChangeRowsPerPage={handlePerRowsChange}
+            onChangePage={handlePageChange}
+            button
+          />
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

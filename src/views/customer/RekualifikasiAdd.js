@@ -1,30 +1,21 @@
 import React, { useState, useEffect } from 'react'
 import Select from 'react-select'
-import { toast, ToastContainer } from 'react-toastify';
-import {
-  CButton,
-  CModal,
-  CModalHeader,
-  CModalTitle,
-  CModalBody,
-  CFormInput,
-  CFormCheck,
-  CTable,
-  CTableHead,
-  CTableRow,
-  CTableHeaderCell,
-  CTableBody,
-  CTableDataCell,
-  CPagination,
-  CPaginationItem,
-  CRow,
-  CFormSelect,
-  CCol,
-  CCard,
-  CCardHeader,
-  CCardBody,
-} from '@coreui/react'
+import selectStyles from '@/lib/react-select-styles'
+import { toast } from 'sonner'
 import axios from 'axios'
+import { Download, Save } from 'lucide-react'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
@@ -36,7 +27,6 @@ const RekualifikasiAdd = () => {
   const [selectedGroup, setSelectedGroup] = useState(null)
 
   const fetchRayonCustomer = async () => {
-
     const params = new URLSearchParams()
 
     if (selectedRayon) {
@@ -45,15 +35,13 @@ const RekualifikasiAdd = () => {
     }
 
     if (selectedGroup) {
-      params.append('group', selectedGroup.map(item => item.value).join(','))
+      params.append('group', selectedGroup.map((item) => item.value).join(','))
     }
 
     // console.log('params', selectedGroup.map(item => item.value).join(','))
 
-    const response = await axios.get(
-      `${ENDPOINT_URL}customers/rayoncustomer?${params.toString()}`
-    )
-    const dataWithDefaults = response.data.data.map(item => ({
+    const response = await axios.get(`${ENDPOINT_URL}customers/rayoncustomer?${params.toString()}`)
+    const dataWithDefaults = response.data.data.map((item) => ({
       ...item,
       BawaSalesman: item.BawaSalesman || false,
       SudahBalik: item.SudahBalik || false,
@@ -66,29 +54,25 @@ const RekualifikasiAdd = () => {
   }
 
   const fetchSalesman = async () => {
-    const response = await axios.get(
-      `${ENDPOINT_URL}others/rayonsalesman`
-    )
-    const options = response.data.data.map(item => ({
+    const response = await axios.get(`${ENDPOINT_URL}others/rayonsalesman`)
+    const options = response.data.data.map((item) => ({
       value: item.RayonCode,
-      label: item.RayonCode + ' - ' + item.NamaSales
+      label: item.RayonCode + ' - ' + item.NamaSales,
     }))
     setRayonOptions(options)
   }
 
   const fetchGroup = async () => {
-    const response = await axios.get(
-      `${ENDPOINT_URL}others/customergroups`
-    )
-    const options = response.data.data.map(item => ({
+    const response = await axios.get(`${ENDPOINT_URL}others/customergroups`)
+    const options = response.data.data.map((item) => ({
       value: item.CustomerGroupId,
-      label: item.CustomerGroupCode + ' - ' + item.CustomerGroupName
+      label: item.CustomerGroupCode + ' - ' + item.CustomerGroupName,
     }))
 
     // Add "All Group" at the beginning
     options.unshift({
       value: '',
-      label: 'All Group'
+      label: 'All Group',
     })
 
     setGroupOptions(options)
@@ -104,13 +88,13 @@ const RekualifikasiAdd = () => {
           NamaSales: customerData[0].NamaSales,
         },
         detail: customerData,
-      });
+      })
       toast.success('Data saved successfully')
-      // setCustomerData([]) 
+      // setCustomerData([])
       // navigate(-1)
     } catch (err) {
-      console.error(err);
-      toast.error('Failed to save data');
+      console.error(err)
+      toast.error('Failed to save data')
     }
   }
 
@@ -120,129 +104,184 @@ const RekualifikasiAdd = () => {
   }, [])
 
   return (
-    <>
-      <ToastContainer />
-      <CRow>
-        <CCol xs>
-          <CCard className="mb-4">
-            <CCardHeader>Form Rekualifikasi Control</CCardHeader>
-            <CCardBody>
-              <CRow className="g-1 mb-3">
-                <CCol xs={4}>
-                  <Select
-                    options={rayonOptions}
-                    value={selectedRayon}
-                    onChange={setSelectedRayon}
-                  />
-                </CCol>
-                <CCol xs={4}>
-                  <Select
-                    options={groupOptions}
-                    value={selectedGroup}
-                    onChange={setSelectedGroup}
-                    isMulti
-                  />
-                </CCol>
-                <CCol xs={2} className="d-grid gap-2">
-                  <CButton
-                    color="info"
-                    onClick={fetchRayonCustomer}
-                  >
-                    Load Data
-                  </CButton>
-                </CCol>
-                <CCol xs={2} className="d-grid gap-2">
-                  <CButton
-                    color="primary"
-                    onClick={handleSave}
-                  >
-                    Save Data
-                  </CButton>
-                </CCol>
-              </CRow>
-              <CRow className="g-1 mb-3">
-                <CCol xs={12}>
-                  <div style={{ fontSize: 12 }}>
-                    <CTable striped bordered hover responsive>
-                      <CTableHead>
-                        <CTableRow>
-                          <CTableHeaderCell scope="col">Cabang</CTableHeaderCell>
-                          <CTableHeaderCell scope="col">Rayon</CTableHeaderCell>
-                          <CTableHeaderCell scope="col">Salesman</CTableHeaderCell>
-                          <CTableHeaderCell scope="col">Kode Customer</CTableHeaderCell>
-                          <CTableHeaderCell scope="col">Nama Customer</CTableHeaderCell>
-                          <CTableHeaderCell scope="col">Badan Usaha</CTableHeaderCell>
-                          <CTableHeaderCell scope="col">Customer Group</CTableHeaderCell>
-                          <CTableHeaderCell scope="col">Dibawa Salesman</CTableHeaderCell>
-                          <CTableHeaderCell scope="col">Sudah Dikembalikan</CTableHeaderCell>
-                          <CTableHeaderCell scope="col">Sudah Update</CTableHeaderCell>
-                          <CTableHeaderCell scope="col">Dokumen Sudah Lengkap / Tidak Ada Perubahan</CTableHeaderCell>
-                        </CTableRow>
-                      </CTableHead>
-                      <CTableBody>
-                        {customerData.map((item, idx) => (
-                          <CTableRow key={idx}>
-                            <CTableDataCell>{item.NamaDept}</CTableDataCell>
-                            <CTableDataCell>{item.RayonName}</CTableDataCell>
-                            <CTableDataCell>{item.NamaSales}</CTableDataCell>
-                            <CTableDataCell>{item.KodeLgn}</CTableDataCell>
-                            <CTableDataCell>{item.NamaLgn}, {item.BusinessEntityName}</CTableDataCell>
-                            <CTableDataCell>{item.BusinessEntityName}</CTableDataCell>
-                            <CTableDataCell>{item.CustomerGroupName}</CTableDataCell>
-                            <CTableDataCell>
-                              <CFormCheck
-                                onChange={(e) => {
-                                  console.log('e.target.checked', e.target.checked);
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Form Rekualifikasi Control</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Rayon" htmlFor="rekualifikasi-rayon" className="lg:col-span-4">
+              <Select
+                inputId="rekualifikasi-rayon"
+                options={rayonOptions}
+                value={selectedRayon}
+                onChange={setSelectedRayon}
+                styles={selectStyles}
+              />
+            </FilterField>
+            <FilterField
+              label="Customer Group"
+              htmlFor="rekualifikasi-group"
+              className="lg:col-span-4"
+            >
+              <Select
+                inputId="rekualifikasi-group"
+                options={groupOptions}
+                value={selectedGroup}
+                onChange={setSelectedGroup}
+                styles={selectStyles}
+                isMulti
+              />
+            </FilterField>
+            <Button variant="outline" className="w-full lg:col-span-2" onClick={fetchRayonCustomer}>
+              <Download data-icon="inline-start" aria-hidden="true" />
+              Load Data
+            </Button>
+            <Button className="w-full lg:col-span-2" onClick={handleSave}>
+              <Save data-icon="inline-start" aria-hidden="true" />
+              Save Data
+            </Button>
+          </div>
 
-                                  const updatedData = [...customerData]
-                                  updatedData[idx].BawaSalesman = e.target.checked
-                                  setCustomerData(updatedData)
-                                }}
-                                checked={customerData[idx].BawaSalesman || false}
-                              />
-                            </CTableDataCell>
-                            <CTableDataCell>
-                              <CFormCheck
-                                onChange={(e) => {
-                                  const updatedData = [...customerData]
-                                  updatedData[idx].SudahBalik = e.target.checked
-                                  setCustomerData(updatedData)
-                                }}
-                                checked={customerData[idx].SudahBalik || false}
-                              />
-                            </CTableDataCell>
-                            <CTableDataCell>
-                              <CFormCheck
-                                onChange={(e) => {
-                                  const updatedData = [...customerData]
-                                  updatedData[idx].SudahUpdate = e.target.checked
-                                  setCustomerData(updatedData)
-                                }}
-                                checked={customerData[idx].SudahUpdate || false}
-                              />
-                            </CTableDataCell>
-                            <CTableDataCell>
-                              <CFormCheck
-                                onChange={(e) => {
-                                  const updatedData = [...customerData]
-                                  updatedData[idx].SudahLengkap = e.target.checked
-                                  setCustomerData(updatedData)
-                                }}
-                                checked={customerData[idx].SudahLengkap || false}
-                              />
-                            </CTableDataCell>
-                          </CTableRow>
-                        ))}
-                      </CTableBody>
-                    </CTable>
-                  </div>
-                </CCol>
-              </CRow>
-            </CCardBody>
-          </CCard>
-        </CCol>
-      </CRow>
-    </>
+          <div className="overflow-hidden rounded-lg border" style={{ fontSize: 12 }}>
+            <Table className="text-xs">
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  <TableHead
+                    scope="col"
+                    className="whitespace-normal text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  >
+                    Cabang
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="whitespace-normal text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  >
+                    Rayon
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="whitespace-normal text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  >
+                    Salesman
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="whitespace-normal text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  >
+                    Kode Customer
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="whitespace-normal text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  >
+                    Nama Customer
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="whitespace-normal text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  >
+                    Badan Usaha
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="whitespace-normal text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  >
+                    Customer Group
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="whitespace-normal text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  >
+                    Dibawa Salesman
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="whitespace-normal text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  >
+                    Sudah Dikembalikan
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="whitespace-normal text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  >
+                    Sudah Update
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    className="whitespace-normal text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  >
+                    Dokumen Sudah Lengkap / Tidak Ada Perubahan
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {customerData.map((item, idx) => (
+                  <TableRow key={idx}>
+                    <TableCell>{item.NamaDept}</TableCell>
+                    <TableCell>{item.RayonName}</TableCell>
+                    <TableCell>{item.NamaSales}</TableCell>
+                    <TableCell>{item.KodeLgn}</TableCell>
+                    <TableCell className="whitespace-normal">
+                      {item.NamaLgn}, {item.BusinessEntityName}
+                    </TableCell>
+                    <TableCell>{item.BusinessEntityName}</TableCell>
+                    <TableCell>{item.CustomerGroupName}</TableCell>
+                    <TableCell className="text-center">
+                      <Checkbox
+                        aria-label="Dibawa Salesman"
+                        onCheckedChange={(checked) => {
+                          console.log('e.target.checked', checked)
+
+                          const updatedData = [...customerData]
+                          updatedData[idx].BawaSalesman = checked === true
+                          setCustomerData(updatedData)
+                        }}
+                        checked={customerData[idx].BawaSalesman || false}
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Checkbox
+                        aria-label="Sudah Dikembalikan"
+                        onCheckedChange={(checked) => {
+                          const updatedData = [...customerData]
+                          updatedData[idx].SudahBalik = checked === true
+                          setCustomerData(updatedData)
+                        }}
+                        checked={customerData[idx].SudahBalik || false}
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Checkbox
+                        aria-label="Sudah Update"
+                        onCheckedChange={(checked) => {
+                          const updatedData = [...customerData]
+                          updatedData[idx].SudahUpdate = checked === true
+                          setCustomerData(updatedData)
+                        }}
+                        checked={customerData[idx].SudahUpdate || false}
+                      />
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Checkbox
+                        aria-label="Dokumen Sudah Lengkap / Tidak Ada Perubahan"
+                        onCheckedChange={(checked) => {
+                          const updatedData = [...customerData]
+                          updatedData[idx].SudahLengkap = checked === true
+                          setCustomerData(updatedData)
+                        }}
+                        checked={customerData[idx].SudahLengkap || false}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

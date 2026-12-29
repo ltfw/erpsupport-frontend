@@ -124,8 +124,9 @@ const KonfirmasiHutangPrint = () => {
         <p style={{ margin: '0 0 20px 0' }}>Tim Finance PT Bumi Satoria</p>
 
         <p style={{ textAlign: 'justify', marginBottom: '16px' }}>
-          Sesuai dengan daftar hutang yang tercatat di PT SDL sebagaimana terlampir, bersama ini kami
-          mengajukan alokasi dana untuk pembayaran hutang dagang dengan rincian sebagai berikut:
+          Sesuai dengan daftar hutang yang tercatat di PT SDL sebagaimana terlampir, bersama ini
+          kami mengajukan alokasi dana untuk pembayaran hutang dagang dengan rincian sebagai
+          berikut:
         </p>
 
         {/* Table */}
@@ -155,8 +156,12 @@ const KonfirmasiHutangPrint = () => {
                       <td style={cellStyle}>{row.NamaLgn || '-'}</td>
                       <td style={cellStyle}>{row.NoFaktur || '-'}</td>
                       <td style={cellStyle}>{row.NoFakturSupplier || '-'}</td>
-                      <td style={{ ...cellStyle, textAlign: 'center' }}>{formatDateToDDMMYYYY(row.TglTrn) || '-'}</td>
-                      <td style={{ ...cellStyle, textAlign: 'center' }}>{formatDateToDDMMYYYY(row.TglJthTmp) || '-'}</td>
+                      <td style={{ ...cellStyle, textAlign: 'center' }}>
+                        {formatDateToDDMMYYYY(row.TglTrn) || '-'}
+                      </td>
+                      <td style={{ ...cellStyle, textAlign: 'center' }}>
+                        {formatDateToDDMMYYYY(row.TglJthTmp) || '-'}
+                      </td>
                       <td style={{ ...cellStyle, textAlign: 'center' }}>
                         {row.UmurHutang != null ? `${row.UmurHutang} hari` : '-'}
                       </td>
@@ -176,9 +181,7 @@ const KonfirmasiHutangPrint = () => {
                     <td colSpan={7} style={totalLabelStyle}>
                       Total {nama === 'Tanpa Nama' ? 'Tanpa Nama Supplier' : nama}
                     </td>
-                    <td style={totalAmountStyle}>
-                      Rp {formatRupiahWithoutDecimal(group.total)}
-                    </td>
+                    <td style={totalAmountStyle}>Rp {formatRupiahWithoutDecimal(group.total)}</td>
                   </tr>
 
                   {/* Extra spacing before next group (except last) */}
@@ -196,18 +199,19 @@ const KonfirmasiHutangPrint = () => {
               <td colSpan={8} style={{ border: 'none', padding: 0, height: '8px' }} />
             </tr>
             <tr>
-              <td colSpan={7} style={grandTotalLabelStyle}>GRAND TOTAL</td>
-              <td style={grandTotalAmountStyle}>
-                Rp {formatRupiahWithoutDecimal(grandTotal)}
+              <td colSpan={7} style={grandTotalLabelStyle}>
+                GRAND TOTAL
               </td>
+              <td style={grandTotalAmountStyle}>Rp {formatRupiahWithoutDecimal(grandTotal)}</td>
             </tr>
           </tbody>
         </table>
 
         {/* Closing */}
         <p style={{ textAlign: 'justify', marginTop: '20px' }}>
-          Demikian pengajuan ini kami sampaikan. Besar harapan kami agar dapat diproses sesuai prosedur
-          yang berlaku. Atas perhatian dan kerja sama yang diberikan, kami ucapkan terima kasih.
+          Demikian pengajuan ini kami sampaikan. Besar harapan kami agar dapat diproses sesuai
+          prosedur yang berlaku. Atas perhatian dan kerja sama yang diberikan, kami ucapkan terima
+          kasih.
         </p>
 
         <div style={{ marginTop: '50px', marginBottom: '80px' }}>
@@ -222,7 +226,7 @@ const KonfirmasiHutangPrint = () => {
 
   return (
     <div style={{ display: 'none' }}>
-      <div ref={componentRef}>
+      <div ref={componentRef} className="print-doc">
         <PrintTemplate />
       </div>
     </div>

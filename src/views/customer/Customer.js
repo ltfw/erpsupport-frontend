@@ -2,13 +2,22 @@ import { useEffect, useState } from 'react'
 import { getCurrentDateFormatted, formatDateToDDMMYYYY } from '../../utils/Date'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
-import { CCard, CCardBody, CCardHeader, CCol, CDropdown, CDropdownItem, CDropdownMenu, CDropdownToggle, CRow } from '@coreui/react'
 import { useNavigate } from 'react-router-dom'
 
 import { DataTable } from 'src/components'
 import axios from 'axios'
-import CIcon from '@coreui/icons-react'
-import { cilPencil, cilPrint, cilSpreadsheet, cilTrash } from '@coreui/icons'
+import { ChevronDown, FileSpreadsheet, Printer, Search } from 'lucide-react'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
 const Customer = () => {
@@ -78,28 +87,16 @@ const Customer = () => {
     {
       name: 'Aksi', // Nama kolom
       cell: (row) => (
-        <div className="d-grid gap-2 d-md-flex justify-content-md-end">
-          {/* <button
-            onClick={() => handleEdit(row.CustomerId)}
-            className="btn btn-info text-white"
-            size="sm"
-          >
-            <CIcon icon={cilPencil} size="sm" />
-          </button>
-          <button
-            onClick={() => handleDelete(row.CustomerId)}
-            className="btn btn-danger text-white"
-            size="sm"
-          >
-            <CIcon icon={cilTrash} size="sm" />
-          </button> */}
-          <button
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            size="icon-sm"
             onClick={() => handlePrint(row.CustomerId)}
-            className="btn btn-info text-white"
-            size="sm"
+            aria-label={`Cetak ${row.NamaLgn || 'customer'}`}
+            title="Cetak"
           >
-            <CIcon icon={cilPrint} size="sm" />
-          </button>
+            <Printer aria-hidden="true" />
+          </Button>
         </div>
       ),
       ignoreRowClick: true, // Penting agar klik pada tombol tidak memicu event klik baris
@@ -142,27 +139,24 @@ const Customer = () => {
     fetchCustomers(1) // fetch page 1 of users
   }, [])
 
-
   const exportToExcel = async () => {
-    document.body.style.cursor = 'wait';
+    document.body.style.cursor = 'wait'
     try {
-      const response = await axios.get(
-        `${ENDPOINT_URL}customers/export`,
-      )
-      const allData = response.data.data;
+      const response = await axios.get(`${ENDPOINT_URL}customers/export`)
+      const allData = response.data.data
 
-      const workbook = new ExcelJS.Workbook();
-      const worksheet = workbook.addWorksheet('Customer Data');
+      const workbook = new ExcelJS.Workbook()
+      const worksheet = workbook.addWorksheet('Customer Data')
 
       // Row 2: Title
-      worksheet.mergeCells('A2:AM2');
-      worksheet.getCell('A2').value = 'Laporan Customer';
-      worksheet.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
-      worksheet.getCell('A2').font = { size: 16, bold: true };
-      worksheet.mergeCells('A3:AM3');
-      worksheet.getCell('A3').value = 'Update ' + formatDateToDDMMYYYY(getCurrentDateFormatted());
-      worksheet.getCell('A3').alignment = { horizontal: 'center', vertical: 'middle' };
-      worksheet.getCell('A3').font = { size: 16, bold: true };
+      worksheet.mergeCells('A2:AM2')
+      worksheet.getCell('A2').value = 'Laporan Customer'
+      worksheet.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' }
+      worksheet.getCell('A2').font = { size: 16, bold: true }
+      worksheet.mergeCells('A3:AM3')
+      worksheet.getCell('A3').value = 'Update ' + formatDateToDDMMYYYY(getCurrentDateFormatted())
+      worksheet.getCell('A3').alignment = { horizontal: 'center', vertical: 'middle' }
+      worksheet.getCell('A3').font = { size: 16, bold: true }
 
       // Set column widths only (DO NOT use headers here!)
       worksheet.columns = [
@@ -205,65 +199,112 @@ const Customer = () => {
         { key: 'AlamatPajak', width: 15 },
         { key: 'Tipe PPn', width: 15 },
         { key: 'URL', width: 15 },
-      ];
+      ]
 
       // Row 3: Write headers manually
       worksheet.addRow([
-        'No', 'Nama Cabang', 'Kode Customer', 'Nama Customer', 'Kredit Limit', 'TOP', 
-        'Kode Customer BPOM', 'Nama Customer BPOM', 'Kode Customer KEMENKES', 
-        'Nama Customer KEMENKES', 'Badan Usaha', 'Customer Group', 
-        'Tgl Registrasi', 'Tgl Update', 'Nama Pemilik', 'CP', 'Tipe Identitas', 
-        'No Identitas', 'TKUId', 'Kode Pajak', 'Status Customer', 'Alamat', 
-        'Kode Rayon','Nama Rayon', 'Provinsi', 'Kota/Kabupaten', 'Kecamatan', 'Desa/Kelurahan', 
-        'Kode Pos', 'Salesman', 'Latitude', 'Longitude', 'Lokasi Customer', 
-        'Npwp', 'NpwpOwner', 'Pkp', 'AlamatPajak', 'Tipe PPn', 'URL'
-      ]);
+        'No',
+        'Nama Cabang',
+        'Kode Customer',
+        'Nama Customer',
+        'Kredit Limit',
+        'TOP',
+        'Kode Customer BPOM',
+        'Nama Customer BPOM',
+        'Kode Customer KEMENKES',
+        'Nama Customer KEMENKES',
+        'Badan Usaha',
+        'Customer Group',
+        'Tgl Registrasi',
+        'Tgl Update',
+        'Nama Pemilik',
+        'CP',
+        'Tipe Identitas',
+        'No Identitas',
+        'TKUId',
+        'Kode Pajak',
+        'Status Customer',
+        'Alamat',
+        'Kode Rayon',
+        'Nama Rayon',
+        'Provinsi',
+        'Kota/Kabupaten',
+        'Kecamatan',
+        'Desa/Kelurahan',
+        'Kode Pos',
+        'Salesman',
+        'Latitude',
+        'Longitude',
+        'Lokasi Customer',
+        'Npwp',
+        'NpwpOwner',
+        'Pkp',
+        'AlamatPajak',
+        'Tipe PPn',
+        'URL',
+      ])
 
       // Row 4+: Add data
       allData.forEach((row, idx) => {
         worksheet.addRow({
           no: idx + 1,
           ...row,
-        });
-      });
+        })
+      })
 
       // Optional: Freeze title and header
-      worksheet.views = [{ state: 'frozen', ySplit: 4 }];
+      worksheet.views = [{ state: 'frozen', ySplit: 4 }]
 
       worksheet.autoFilter = {
         from: 'A4',
         to: 'AM4',
-      };
+      }
 
       // Generate and save
-      const buffer = await workbook.xlsx.writeBuffer();
-      saveAs(new Blob([buffer]), 'Customer per '+ getCurrentDateFormatted() +'.xlsx');
+      const buffer = await workbook.xlsx.writeBuffer()
+      saveAs(new Blob([buffer]), 'Customer per ' + getCurrentDateFormatted() + '.xlsx')
     } catch (error) {
-      alert('Gagal mengunduh data!');
-      console.error('Error exporting to Excel:', error);
+      alert('Gagal mengunduh data!')
+      console.error('Error exporting to Excel:', error)
     } finally {
-      document.body.style.cursor = 'default';
+      document.body.style.cursor = 'default'
     }
   }
 
   return (
-    <>
-      <CRow>
-        <CCol xs>
-          <CCard className="mb-4">
-            <CCardHeader>Data Customers
-              <CDropdown className='float-end'>
-                <CDropdownToggle color="warning" size='sm' >Export</CDropdownToggle>
-                <CDropdownMenu>
-                  <CDropdownItem onClick={exportToExcel}><CIcon icon={cilSpreadsheet} className="me-2" />Excel</CDropdownItem>
-                </CDropdownMenu>
-              </CDropdown>
-            </CCardHeader>
-            <CCardBody>
-              <div className="mb-3">
-                <input
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Data Customers</CardTitle>
+          <CardAction>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  Export
+                  <ChevronDown data-icon="inline-end" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onSelect={exportToExcel}>
+                    <FileSpreadsheet aria-hidden="true" className="text-success" />
+                    Excel
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Cari customer" htmlFor="customer-search" className="lg:col-span-5">
+              <InputGroup>
+                <InputGroupAddon>
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="customer-search"
                   type="text"
-                  className="form-control"
                   placeholder="Search by name or code"
                   value={search}
                   onChange={(e) => {
@@ -271,26 +312,26 @@ const Customer = () => {
                     fetchCustomers(1, e.target.value) // reset to page 1 on search
                   }}
                 />
-              </div>
+              </InputGroup>
+            </FilterField>
+          </div>
 
-              <DataTable
-                dense
-                title="Customers List"
-                columns={column}
-                data={data}
-                progressPending={loading}
-                pagination
-                paginationServer
-                paginationTotalRows={totalRows}
-                onChangeRowsPerPage={handlePerRowsChange}
-                onChangePage={handlePageChange}
-                button
-              />
-            </CCardBody>
-          </CCard>
-        </CCol>
-      </CRow>
-    </>
+          <DataTable
+            dense
+            title="Customers List"
+            columns={column}
+            data={data}
+            progressPending={loading}
+            pagination
+            paginationServer
+            paginationTotalRows={totalRows}
+            onChangeRowsPerPage={handlePerRowsChange}
+            onChangePage={handlePageChange}
+            button
+          />
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

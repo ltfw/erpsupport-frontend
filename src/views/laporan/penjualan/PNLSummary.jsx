@@ -1,24 +1,30 @@
 import { useEffect, useState, useCallback } from 'react'
-import {
-  CButton,
-  CCol,
-  CRow,
-  CFormSelect,
-  CSpinner,
-  CTable,
-  CTableBody,
-  CTableDataCell,
-  CTableHead,
-  CTableHeaderCell,
-  CTableRow,
-} from '@coreui/react'
+import { FileSpreadsheet } from 'lucide-react'
 import axios from 'axios'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
-import CIcon from '@coreui/icons-react'
-import { cilSpreadsheet } from '@coreui/icons'
 import { getCurrentDateTimeFormatted } from '../../../utils/Date'
 import CabangSelector from '../../modals/CabangSelector'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Spinner } from '@/components/ui/spinner'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
@@ -175,82 +181,96 @@ const PNLSummary = () => {
 
   return (
     <>
-      <div className="mb-3">
-        <CRow>
-          <CCol xs={12} sm={2}>
-            <label className="form-label">Cabang</label>
-            <div>
-              <CabangSelector
-                fullWidth
-                onSelect={(items) => setSelectedCabangs(items)}
-                selectedItems={selectedCabangs}
-              />
-            </div>
-          </CCol>
-          <CCol xs={12} sm={3}>
-            <label className="form-label">Year</label>
-            <CFormSelect value={year} onChange={(e) => setYear(parseInt(e.target.value))}>
-              {generateYearOptions().map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </CFormSelect>
-          </CCol>
-          <CCol
-            xs={12}
-            sm={7}
-            className="d-flex align-items-end justify-content-sm-end mt-2 mt-sm-0"
-          >
-            <CButton color="warning" size="sm" onClick={exportToExcel} disabled={loading}>
-              <CIcon icon={cilSpreadsheet} className="me-2" />
-              Export Excel
-            </CButton>
-          </CCol>
-        </CRow>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+        <FilterField label="Cabang" className="lg:col-span-2">
+          <CabangSelector
+            fullWidth
+            onSelect={(items) => setSelectedCabangs(items)}
+            selectedItems={selectedCabangs}
+          />
+        </FilterField>
+        <FilterField label="Year" htmlFor="pnl-summary-year" className="lg:col-span-3">
+          <Select value={String(year)} onValueChange={(value) => setYear(parseInt(value))}>
+            <SelectTrigger id="pnl-summary-year" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {generateYearOptions().map((y) => (
+                  <SelectItem key={y} value={String(y)}>
+                    {y}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </FilterField>
+        <div className="flex items-end sm:col-span-2 sm:justify-end lg:col-span-7">
+          <Button variant="outline" size="sm" onClick={exportToExcel} disabled={loading}>
+            <FileSpreadsheet data-icon="inline-start" aria-hidden="true" className="text-success" />
+            Export Excel
+          </Button>
+        </div>
       </div>
 
       {loading ? (
-        <div className="text-center py-4">
-          <CSpinner />
+        <div className="flex justify-center py-4">
+          <Spinner />
         </div>
       ) : (
-        <CTable bordered small responsive hover className="mb-0">
-          <CTableHead color="light">
-            <CTableRow>
-              <CTableHeaderCell className="text-nowrap">Keterangan</CTableHeaderCell>
-              {MONTHS.map((m) => (
-                <CTableHeaderCell key={m} className="text-end text-nowrap">
-                  {`${yearLabel}-${m}`}
-                </CTableHeaderCell>
+        <div className="overflow-hidden rounded-lg border">
+          <Table>
+            <TableHeader className="bg-muted/60">
+              <TableRow>
+                <TableHead className="text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase">
+                  Keterangan
+                </TableHead>
+                {MONTHS.map((m) => (
+                  <TableHead
+                    key={m}
+                    className="text-right text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase"
+                  >
+                    {`${yearLabel}-${m}`}
+                  </TableHead>
+                ))}
+                <TableHead className="text-right text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground uppercase">
+                  Total
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {SUMMARY_ROWS.map((row) => (
+                <TableRow key={row.key}>
+                  <TableHead scope="row" className="font-medium whitespace-nowrap">
+                    {row.label}
+                  </TableHead>
+                  {MONTHS.map((m, idx) => {
+                    const value = data[idx]?.[row.key]
+                    return (
+                      <TableCell
+                        key={m}
+                        className={cn(
+                          'text-right whitespace-nowrap tabular-nums',
+                          Number(value) < 0 && 'text-destructive',
+                        )}
+                      >
+                        {row.percent ? formatPercent(value) : formatAmount(value)}
+                      </TableCell>
+                    )
+                  })}
+                  <TableCell
+                    className={cn(
+                      'text-right font-bold whitespace-nowrap tabular-nums',
+                      Number(total[row.key]) < 0 && 'text-destructive',
+                    )}
+                  >
+                    {row.percent ? formatPercent(total[row.key]) : formatAmount(total[row.key])}
+                  </TableCell>
+                </TableRow>
               ))}
-              <CTableHeaderCell className="text-end text-nowrap">Total</CTableHeaderCell>
-            </CTableRow>
-          </CTableHead>
-          <CTableBody>
-            {SUMMARY_ROWS.map((row) => (
-              <CTableRow key={row.key}>
-                <CTableHeaderCell className="text-nowrap">{row.label}</CTableHeaderCell>
-                {MONTHS.map((m, idx) => {
-                  const value = data[idx]?.[row.key]
-                  return (
-                    <CTableDataCell
-                      key={m}
-                      className={`text-end text-nowrap${Number(value) < 0 ? ' text-danger' : ''}`}
-                    >
-                      {row.percent ? formatPercent(value) : formatAmount(value)}
-                    </CTableDataCell>
-                  )
-                })}
-                <CTableDataCell
-                  className={`text-end text-nowrap fw-bold${Number(total[row.key]) < 0 ? ' text-danger' : ''}`}
-                >
-                  {row.percent ? formatPercent(total[row.key]) : formatAmount(total[row.key])}
-                </CTableDataCell>
-              </CTableRow>
-            ))}
-          </CTableBody>
-        </CTable>
+            </TableBody>
+          </Table>
+        </div>
       )}
     </>
   )

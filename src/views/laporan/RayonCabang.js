@@ -1,15 +1,27 @@
 import { useEffect, useState } from 'react'
-import pdfMake from 'pdfmake/build/pdfmake';
-import 'pdfmake/build/vfs_fonts';
-import { CCard, CCardBody, CCardHeader, CCol, CDropdown, CDropdownItem, CDropdownMenu, CDropdownToggle, CRow } from '@coreui/react'
+import pdfMake from 'pdfmake/build/pdfmake'
+import 'pdfmake/build/vfs_fonts'
+import { ChevronDown, FileSpreadsheet, FileText } from 'lucide-react'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import { DataTable } from 'src/components'
 import axios from 'axios'
-import CIcon from '@coreui/icons-react'
-import { cilPencil, cilPrint, cilSpreadsheet, cilTrash } from '@coreui/icons'
-import { formatDateToDDMMYYYY, getCurrentDateFormatted, formatISODateToDDMMYYYY } from '../../utils/Date'
-import DatePicker from '../base/datepicker/DatePicker'
+import {
+  formatDateToDDMMYYYY,
+  getCurrentDateFormatted,
+  formatISODateToDDMMYYYY,
+} from '../../utils/Date'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
 const RayonCabang = () => {
@@ -21,9 +33,9 @@ const RayonCabang = () => {
   const [search, setSearch] = useState('')
 
   const [selectedBarang, setSelectedBarang] = useState([])
-  const [selectedCabang, setSelectedCabang] = useState([]);
-  const [selectedSupplier, setSelectedSupplier] = useState([]);
-  const [periode, setEndDate] = useState(getCurrentDateFormatted());
+  const [selectedCabang, setSelectedCabang] = useState([])
+  const [selectedSupplier, setSelectedSupplier] = useState([])
+  const [periode, setEndDate] = useState(getCurrentDateFormatted())
 
   const column = [
     {
@@ -161,27 +173,23 @@ const RayonCabang = () => {
   }, [perPage, periode])
 
   const exportToExcel = async () => {
-    document.body.style.cursor = 'wait';
+    document.body.style.cursor = 'wait'
     try {
-      const response = await fetchRayonCabang(
-        1,
-        -1,
-        periode
-      );
-      const allData = response.data;
+      const response = await fetchRayonCabang(1, -1, periode)
+      const allData = response.data
 
-      const workbook = new ExcelJS.Workbook();
-      const worksheet = workbook.addWorksheet('Sales');
+      const workbook = new ExcelJS.Workbook()
+      const worksheet = workbook.addWorksheet('Sales')
 
       // Row 2: Title
-      worksheet.mergeCells('A2:N2');
-      worksheet.getCell('A2').value = 'Laporan RayonCabang Barang Per Batch';
-      worksheet.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
-      worksheet.getCell('A2').font = { size: 16, bold: true };
-      worksheet.mergeCells('A3:N3');
-      worksheet.getCell('A3').value = 'Periode per ' + formatDateToDDMMYYYY(periode);
-      worksheet.getCell('A3').alignment = { horizontal: 'center', vertical: 'middle' };
-      worksheet.getCell('A3').font = { size: 16, bold: true };
+      worksheet.mergeCells('A2:N2')
+      worksheet.getCell('A2').value = 'Laporan RayonCabang Barang Per Batch'
+      worksheet.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' }
+      worksheet.getCell('A2').font = { size: 16, bold: true }
+      worksheet.mergeCells('A3:N3')
+      worksheet.getCell('A3').value = 'Periode per ' + formatDateToDDMMYYYY(periode)
+      worksheet.getCell('A3').alignment = { horizontal: 'center', vertical: 'middle' }
+      worksheet.getCell('A3').font = { size: 16, bold: true }
 
       // Set column widths only (DO NOT use headers here!)
       worksheet.columns = [
@@ -201,20 +209,20 @@ const RayonCabang = () => {
         { key: 'KodeSales', width: 10 },
         { key: 'NamaSales', width: 15 },
         { key: 'periode', width: 15 },
-      ];
+      ]
 
-    //   const numberFormatThousand = '#,##0'; // Format: 1,000
+      //   const numberFormatThousand = '#,##0'; // Format: 1,000
 
-    //   const columnsToFormat = ['Qty'];
+      //   const columnsToFormat = ['Qty'];
 
-    //   columnsToFormat.forEach((key) => {
-    //     const column = worksheet.getColumn(key);
-    //     column.numFmt = numberFormatThousand;
-    //   });
+      //   columnsToFormat.forEach((key) => {
+      //     const column = worksheet.getColumn(key);
+      //     column.numFmt = numberFormatThousand;
+      //   });
 
       // Row 3: Write headers manually
       worksheet.addRow([
-        'No', 
+        'No',
         'KodeDept',
         'NamaDept',
         'KodeSalesArea',
@@ -230,7 +238,7 @@ const RayonCabang = () => {
         'KodeSales',
         'NamaSales',
         'periode',
-      ]);
+      ])
 
       // Row 4+: Add data
       allData.forEach((row, idx) => {
@@ -238,43 +246,39 @@ const RayonCabang = () => {
           no: idx + 1,
           ...row,
           periode: formatISODateToDDMMYYYY(row.periode), // Format date to DD/MM/YYYY
-        });
-      });
+        })
+      })
 
       // Optional: Freeze title and header
-      worksheet.views = [{ state: 'frozen', ySplit: 4 }];
+      worksheet.views = [{ state: 'frozen', ySplit: 4 }]
 
       worksheet.autoFilter = {
         from: 'A4',
         to: 'N4',
-      };
+      }
 
       // Generate and save
-      const buffer = await workbook.xlsx.writeBuffer();
-      saveAs(new Blob([buffer]), 'RayonCabang per ' + formatDateToDDMMYYYY(periode) + '.xlsx');
+      const buffer = await workbook.xlsx.writeBuffer()
+      saveAs(new Blob([buffer]), 'RayonCabang per ' + formatDateToDDMMYYYY(periode) + '.xlsx')
     } catch (error) {
-      alert('Gagal mengunduh data!');
-      console.error('Error exporting to Excel:', error);
+      alert('Gagal mengunduh data!')
+      console.error('Error exporting to Excel:', error)
     } finally {
-      document.body.style.cursor = 'default';
+      document.body.style.cursor = 'default'
     }
   }
 
   const exportToPDF = async () => {
     try {
-      document.body.style.cursor = 'wait';
+      document.body.style.cursor = 'wait'
 
-      const response = await fetchRayonCabang(
-        1,
-        1000000,
-        periode
-      );
+      const response = await fetchRayonCabang(1, 1000000, periode)
 
-      const allData = response.data;
+      const allData = response.data
 
       // Define columns
       const headers = [
-        'No', 
+        'No',
         'KodeDept',
         'NamaDept',
         'KodeSalesArea',
@@ -290,7 +294,7 @@ const RayonCabang = () => {
         'KodeSales',
         'NamaSales',
         'periode',
-      ];
+      ]
 
       // Prepare table body
       const body = [
@@ -312,99 +316,117 @@ const RayonCabang = () => {
           row.KodeSales,
           row.NamaSales,
           formatISODateToDDMMYYYY(row.periode),
-        ])
-      ];
+        ]),
+      ]
 
       const docDefinition = {
         content: [
           {
             text: 'Laporan Rayon Cabang Barang Per Batch',
             style: 'header',
-            alignment: 'center'
+            alignment: 'center',
           },
           {
             text: `Periode per ${formatDateToDDMMYYYY(periode)}`,
             style: 'subheader',
             alignment: 'center',
-            margin: [0, 0, 0, 10]
+            margin: [0, 0, 0, 10],
           },
           {
             style: 'tableExample',
             table: {
               // headerRows: 1,
               // widths: Array(headers.length).fill('*'),
-              body: body
+              body: body,
             },
-            layout: 'lightHorizontalLines'
-          }
+            layout: 'lightHorizontalLines',
+          },
         ],
         styles: {
           header: {
             fontSize: 16,
             bold: true,
-            margin: [0, 0, 0, 4]
+            margin: [0, 0, 0, 4],
           },
           subheader: {
             fontSize: 12,
-            margin: [0, 0, 0, 10]
+            margin: [0, 0, 0, 10],
           },
           tableExample: {
-            fontSize: 8
-          }
+            fontSize: 8,
+          },
         },
         pageOrientation: 'portrait',
         pageSize: 'A4',
-      };
+      }
 
-      pdfMake.createPdf(docDefinition).download('RayonCabang per' + formatDateToDDMMYYYY(periode) + '.pdf');
+      pdfMake
+        .createPdf(docDefinition)
+        .download('RayonCabang per' + formatDateToDDMMYYYY(periode) + '.pdf')
     } catch (error) {
-      alert('Gagal mengunduh PDF!');
-      console.error('Error exporting to PDF:', error);
+      alert('Gagal mengunduh PDF!')
+      console.error('Error exporting to PDF:', error)
     } finally {
-      document.body.style.cursor = 'default';
+      document.body.style.cursor = 'default'
     }
   }
 
   return (
-    <>
-      <CRow>
-        <CCol xs>
-          <CCard className="mb-4">
-            <CCardHeader>Data Rayon Cabang
-              <CDropdown className='float-end'>
-                <CDropdownToggle color="warning" size='sm' >Export</CDropdownToggle>
-                <CDropdownMenu>
-                  <CDropdownItem onClick={exportToExcel}><CIcon icon={cilSpreadsheet} className="me-2" />Excel</CDropdownItem>
-                  <CDropdownItem onClick={exportToPDF}><CIcon icon={cilPrint} className="me-2" />Pdf</CDropdownItem>
-                </CDropdownMenu>
-              </CDropdown>
-            </CCardHeader>
-            <CCardBody>
-              <div className="mb-3">
-                <CRow>
-                  <CCol xs={12} sm={2}>
-                    <DatePicker onChange={setEndDate} value={periode} />
-                  </CCol>
-                </CRow>
-              </div>
-              <DataTable
-                dense
-                title="Data Rayon Per Cabang"
-                columns={column}
-                data={data}
-                progressPending={loading}
-                pagination
-                paginationServer
-                paginationTotalRows={totalRows}
-                onChangeRowsPerPage={handlePerRowsChange}
-                onChangePage={handlePageChange}
-                button
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Data Rayon Cabang</CardTitle>
+          <CardAction>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  Export
+                  <ChevronDown data-icon="inline-end" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onSelect={exportToExcel}>
+                    <FileSpreadsheet aria-hidden="true" className="text-success" />
+                    Excel
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={exportToPDF}>
+                    <FileText aria-hidden="true" />
+                    Pdf
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Periode" htmlFor="rayon-cabang-periode" className="lg:col-span-2">
+              <Input
+                id="rayon-cabang-periode"
+                type="date"
+                value={periode}
+                onChange={(e) => e.target.value && setEndDate(e.target.value)}
               />
-            </CCardBody>
-          </CCard>
-        </CCol>
-      </CRow>
-    </>
+            </FilterField>
+          </div>
+
+          <DataTable
+            dense
+            title="Data Rayon Per Cabang"
+            columns={column}
+            data={data}
+            progressPending={loading}
+            pagination
+            paginationServer
+            paginationTotalRows={totalRows}
+            onChangeRowsPerPage={handlePerRowsChange}
+            onChangePage={handlePageChange}
+            button
+          />
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

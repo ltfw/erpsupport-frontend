@@ -1,14 +1,21 @@
 import React, { Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { CContainer, CSpinner } from '@coreui/react'
+
+import { Spinner } from '@/components/ui/spinner'
 
 // routes config
 import routes from '../routes'
 
+const PageLoading = () => (
+  <div data-slot="page-loading" className="flex min-h-[40vh] items-center justify-center">
+    <Spinner aria-label="Memuat halaman" />
+  </div>
+)
+
 const AppContent = () => {
   return (
-    <CContainer className="px-4" fluid>
-      <Suspense fallback={<CSpinner color="primary" />}>
+    <div className="px-4 py-6 md:px-6">
+      <Suspense fallback={<PageLoading />}>
         <Routes>
           {routes.map((route, idx) => {
             return (
@@ -26,7 +33,7 @@ const AppContent = () => {
           <Route path="/" element={<Navigate to="dashboard" replace />} />
         </Routes>
       </Suspense>
-    </CContainer>
+    </div>
   )
 }
 

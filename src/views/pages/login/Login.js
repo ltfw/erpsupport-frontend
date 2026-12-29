@@ -1,23 +1,19 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import CIcon from '@coreui/icons-react'
-import { cilLockLocked, cilUser } from '@coreui/icons'
+import { AlertCircle, Eye, EyeOff, LockKeyhole, User } from 'lucide-react'
+
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group'
+import { Spinner } from '@/components/ui/spinner'
 import { useAuth } from '../../../contexts/AuthContext'
 import './Login.scss'
-
-const EyeIcon = ({ open }) => (
-  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-    <path
-      d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinejoin="round"
-    />
-    <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.8" />
-    {!open && <path d="M4 4l16 16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />}
-  </svg>
-)
 
 const Login = () => {
   const [credentials, setCredentials] = useState({ username: '', password: '' })
@@ -44,7 +40,7 @@ const Login = () => {
   }
 
   return (
-    <div className="sdl-login">
+    <div data-slot="page" className="sdl-login">
       <aside className="sdl-login__brand" aria-hidden="true">
         <div className="sdl-login__chevron">
           <span className="sdl-login__wing sdl-login__wing--top" />
@@ -57,68 +53,77 @@ const Login = () => {
       </aside>
 
       <main className="sdl-login__panel">
-        <form className="sdl-login__form" onSubmit={handleSubmit} noValidate>
+        <form className="flex w-full max-w-sm flex-col gap-6" onSubmit={handleSubmit} noValidate>
           <img
-            className="sdl-login__logo"
+            className="h-11 w-auto self-start dark:brightness-0 dark:invert-[0.92]"
             src="/img/logo-sdl.png"
             alt="Satoria Distribusi Lestari"
           />
 
-          <h1 className="sdl-login__title">Sign in</h1>
-          <p className="sdl-login__subtitle">Use your ERP Support account.</p>
-
-          <label className="sdl-login__label" htmlFor="login-username">
-            Username
-          </label>
-          <div className="sdl-login__field">
-            <CIcon icon={cilUser} className="sdl-login__field-icon" />
-            <input
-              id="login-username"
-              className="sdl-login__input"
-              autoComplete="username"
-              autoFocus
-              required
-              value={credentials.username}
-              onChange={update('username')}
-            />
+          <div className="flex flex-col gap-1.5">
+            <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
+            <p className="text-sm text-muted-foreground">Use your ERP Support account.</p>
           </div>
 
-          <label className="sdl-login__label" htmlFor="login-password">
-            Password
-          </label>
-          <div className="sdl-login__field">
-            <CIcon icon={cilLockLocked} className="sdl-login__field-icon" />
-            <input
-              id="login-password"
-              className="sdl-login__input"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="current-password"
-              required
-              value={credentials.password}
-              onChange={update('password')}
-            />
-            <button
-              type="button"
-              className="sdl-login__reveal"
-              onClick={() => setShowPassword((v) => !v)}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              aria-pressed={showPassword}
-            >
-              <EyeIcon open={showPassword} />
-            </button>
-          </div>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="login-username">Username</FieldLabel>
+              <InputGroup>
+                <InputGroupAddon>
+                  <User aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="login-username"
+                  autoComplete="username"
+                  autoFocus
+                  required
+                  value={credentials.username}
+                  onChange={update('username')}
+                />
+              </InputGroup>
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="login-password">Password</FieldLabel>
+              <InputGroup>
+                <InputGroupAddon>
+                  <LockKeyhole aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={credentials.password}
+                  onChange={update('password')}
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+            </Field>
+          </FieldGroup>
 
           {error && (
-            <div className="sdl-login__error" role="alert">
-              {error}
-            </div>
+            <Alert variant="destructive" role="alert">
+              <AlertCircle aria-hidden="true" />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           )}
 
-          <button type="submit" className="sdl-login__submit" disabled={submitting}>
+          <Button type="submit" size="lg" disabled={submitting}>
+            {submitting && <Spinner data-icon="inline-start" />}
             {submitting ? 'Signing in…' : 'Sign in'}
-          </button>
+          </Button>
 
-          <p className="sdl-login__footnote">
+          <p className="text-center text-sm text-muted-foreground">
             Can&apos;t sign in? Contact the IT team to reset your account.
           </p>
         </form>

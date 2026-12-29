@@ -1,33 +1,9 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
-import {
-  CAlert,
-  CButton,
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CFormInput,
-  CFormSelect,
-  CModal,
-  CModalBody,
-  CModalFooter,
-  CModalHeader,
-  CModalTitle,
-  CRow,
-  CTable,
-  CTableBody,
-  CTableDataCell,
-  CTableHead,
-  CTableHeaderCell,
-  CTableRow,
-} from '@coreui/react'
+import { AlertCircle, FileSpreadsheet, Info, Pencil, Printer } from 'lucide-react'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import axios from 'axios'
-import { toast, ToastContainer } from 'react-toastify'
-import 'react-toastify/dist/ReactToastify.css'
-import CIcon from '@coreui/icons-react'
-import { cilPencil, cilPrint, cilSpreadsheet } from '@coreui/icons'
+import { toast } from 'sonner'
 import { useReactToPrint } from 'react-to-print'
 import Pagination from '../../components/Pagination'
 import { formatRupiah } from '../../utils/Number'
@@ -38,10 +14,42 @@ import {
   getLastDayOfMonthFormatted,
 } from '../../utils/Date'
 import CabangSelector from '../modals/CabangSelector'
-import DatePicker from '../base/datepicker/DatePicker'
 import SalesInvoicePrint, { PEMBULATAN, SALES_INVOICE_PAGE_STYLE } from './SalesInvoicePrint'
+import FilterField from '@/components/app/FilterField'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { Field, FieldLabel } from '@/components/ui/field'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Spinner } from '@/components/ui/spinner'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
+
+const headClass = 'text-xs font-semibold tracking-wide text-muted-foreground uppercase'
 
 const TAX_TRANSACTION_CODES = ['02', '04']
 
@@ -277,251 +285,331 @@ const SalesInvoice = () => {
   }
 
   return (
-    <CRow>
-      <ToastContainer />
-      <CCol xs>
-        <CCard className="mb-4">
-          <CCardHeader>
-            Sales Invoice
-            <CButton
-              color="warning"
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Sales Invoice</CardTitle>
+          <CardAction>
+            <Button
+              variant="outline"
               size="sm"
-              className="float-end"
               onClick={exportToExcel}
               disabled={!startDate || !endDate}
             >
-              <CIcon icon={cilSpreadsheet} className="me-2" />
+              <FileSpreadsheet
+                data-icon="inline-start"
+                aria-hidden="true"
+                className="text-success"
+              />
               Excel
-            </CButton>
-          </CCardHeader>
-          <CCardBody>
-            <div className="mb-3">
-              <CRow className="g-2">
-                <CCol xs={12} sm={2} className="d-grid">
-                  <CabangSelector onSelect={resetToFirstPage(setSelectedCabang)} />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <DatePicker
-                    onChange={resetToFirstPage(setStartDate)}
-                    value={startDate}
-                    placeholder="Tanggal awal"
-                  />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <DatePicker
-                    onChange={resetToFirstPage(setEndDate)}
-                    value={endDate}
-                    placeholder="Tanggal akhir"
-                  />
-                </CCol>
-              </CRow>
-            </div>
-            <CRow className="g-1 mb-3">
-              <CCol xs={1}>
-                <CFormSelect
-                  value={perPage}
-                  onChange={(e) => resetToFirstPage(setPerPage)(parseInt(e.target.value, 10))}
-                >
-                  <option value="10">10</option>
-                  <option value="20">20</option>
-                  <option value="50">50</option>
-                  <option value="10000">All</option>
-                </CFormSelect>
-              </CCol>
-              <CCol xs={11}>
-                <CFormInput
-                  type="text"
-                  placeholder="Cari no faktur, customer, no faktur pajak, atau no PO..."
-                  value={search}
-                  onChange={(e) => resetToFirstPage(setSearch)(e.target.value)}
-                />
-              </CCol>
-            </CRow>
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Cabang" className="lg:col-span-2">
+              <CabangSelector onSelect={resetToFirstPage(setSelectedCabang)} fullWidth />
+            </FilterField>
+            <FilterField
+              label="Tanggal awal"
+              htmlFor="sales-invoice-start"
+              className="lg:col-span-2"
+            >
+              <Input
+                id="sales-invoice-start"
+                type="date"
+                value={startDate}
+                onChange={(e) => resetToFirstPage(setStartDate)(e.target.value)}
+              />
+            </FilterField>
+            <FilterField
+              label="Tanggal akhir"
+              htmlFor="sales-invoice-end"
+              className="lg:col-span-2"
+            >
+              <Input
+                id="sales-invoice-end"
+                type="date"
+                value={endDate}
+                onChange={(e) => resetToFirstPage(setEndDate)(e.target.value)}
+              />
+            </FilterField>
+            <FilterField
+              label="Tampilkan"
+              htmlFor="sales-invoice-per-page"
+              className="lg:col-span-1"
+            >
+              <Select
+                value={String(perPage)}
+                onValueChange={(value) => resetToFirstPage(setPerPage)(parseInt(value, 10))}
+              >
+                <SelectTrigger id="sales-invoice-per-page" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="10000">All</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField
+              label="Cari"
+              htmlFor="sales-invoice-search"
+              className="sm:col-span-2 lg:col-span-5"
+            >
+              <Input
+                id="sales-invoice-search"
+                type="text"
+                placeholder="Cari no faktur, customer, no faktur pajak, atau no PO..."
+                value={search}
+                onChange={(e) => resetToFirstPage(setSearch)(e.target.value)}
+              />
+            </FilterField>
+          </div>
 
-            {error && <CAlert color="danger">{error}</CAlert>}
-            {(!startDate || !endDate) && (
-              <CAlert color="info">Pilih tanggal awal dan tanggal akhir.</CAlert>
-            )}
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle aria-hidden="true" />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          {(!startDate || !endDate) && (
+            <Alert>
+              <Info aria-hidden="true" />
+              <AlertDescription>Pilih tanggal awal dan tanggal akhir.</AlertDescription>
+            </Alert>
+          )}
 
-            <CTable hover striped bordered responsive>
-              <CTableHead>
-                <CTableRow>
-                  <CTableHeaderCell scope="col" style={{ width: '1%' }}></CTableHeaderCell>
-                  <CTableHeaderCell scope="col">No</CTableHeaderCell>
-                  <CTableHeaderCell scope="col">No Faktur</CTableHeaderCell>
-                  <CTableHeaderCell scope="col">Tgl Faktur</CTableHeaderCell>
-                  <CTableHeaderCell scope="col">Jatuh Tempo</CTableHeaderCell>
-                  <CTableHeaderCell scope="col">Nama Cabang</CTableHeaderCell>
-                  <CTableHeaderCell scope="col">Kode Customer</CTableHeaderCell>
-                  <CTableHeaderCell scope="col">Nama Customer</CTableHeaderCell>
-                  <CTableHeaderCell scope="col">Salesman</CTableHeaderCell>
-                  <CTableHeaderCell scope="col">No PO</CTableHeaderCell>
-                  <CTableHeaderCell scope="col">No Faktur Pajak</CTableHeaderCell>
-                  <CTableHeaderCell scope="col">DPP</CTableHeaderCell>
-                  <CTableHeaderCell scope="col">PPN</CTableHeaderCell>
-                  <CTableHeaderCell scope="col">Grand Total</CTableHeaderCell>
-                </CTableRow>
-              </CTableHead>
-              <CTableBody>
+          <div className="overflow-hidden rounded-lg border">
+            <Table>
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  <TableHead scope="col" className={`${headClass} w-px`}>
+                    <span className="sr-only">Aksi</span>
+                  </TableHead>
+                  <TableHead scope="col" className={headClass}>
+                    No
+                  </TableHead>
+                  <TableHead scope="col" className={headClass}>
+                    No Faktur
+                  </TableHead>
+                  <TableHead scope="col" className={headClass}>
+                    Tgl Faktur
+                  </TableHead>
+                  <TableHead scope="col" className={headClass}>
+                    Jatuh Tempo
+                  </TableHead>
+                  <TableHead scope="col" className={headClass}>
+                    Nama Cabang
+                  </TableHead>
+                  <TableHead scope="col" className={headClass}>
+                    Kode Customer
+                  </TableHead>
+                  <TableHead scope="col" className={headClass}>
+                    Nama Customer
+                  </TableHead>
+                  <TableHead scope="col" className={headClass}>
+                    Salesman
+                  </TableHead>
+                  <TableHead scope="col" className={headClass}>
+                    No PO
+                  </TableHead>
+                  <TableHead scope="col" className={headClass}>
+                    No Faktur Pajak
+                  </TableHead>
+                  <TableHead scope="col" className={`${headClass} text-right`}>
+                    DPP
+                  </TableHead>
+                  <TableHead scope="col" className={`${headClass} text-right`}>
+                    PPN
+                  </TableHead>
+                  <TableHead scope="col" className={`${headClass} text-right`}>
+                    Grand Total
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {loading && (
-                  <CTableRow>
-                    <CTableDataCell colSpan={14} className="text-center">
+                  <TableRow>
+                    <TableCell colSpan={14} className="text-center text-muted-foreground">
                       Memuat data...
-                    </CTableDataCell>
-                  </CTableRow>
+                    </TableCell>
+                  </TableRow>
                 )}
                 {!loading && data.length === 0 && (
-                  <CTableRow>
-                    <CTableDataCell colSpan={14} className="text-center">
-                      Tidak ada data
-                    </CTableDataCell>
-                  </CTableRow>
+                  <TableRow>
+                    <TableCell colSpan={14} className="text-center text-muted-foreground">
+                      <Empty className="border-0 p-6">
+                        <EmptyHeader>
+                          <EmptyTitle>Tidak ada data</EmptyTitle>
+                        </EmptyHeader>
+                      </Empty>
+                    </TableCell>
+                  </TableRow>
                 )}
                 {!loading &&
                   data.map((item, idx) => (
-                    <CTableRow key={item.SalesInvoiceHeaderId}>
-                      <CTableDataCell className="text-nowrap">
-                        <CButton
-                          color="primary"
-                          variant="outline"
-                          size="sm"
-                          title={`Cetak ${item.NoBukti}`}
-                          onClick={() => setPilihPembulatan(item)}
-                          disabled={printingId !== null}
-                        >
-                          <CIcon icon={cilPrint} />
-                        </CButton>
-                        {canEditTaxCode && (
-                          <CButton
-                            color="danger"
+                    <TableRow key={item.SalesInvoiceHeaderId}>
+                      <TableCell>
+                        <div className="flex gap-1">
+                          <Button
                             variant="outline"
-                            size="sm"
-                            className="ms-1"
-                            title={`Ubah kode pajak ${item.NoBukti}`}
-                            onClick={() => openTaxCodeModal(item)}
+                            size="icon-sm"
+                            title={`Cetak ${item.NoBukti}`}
+                            aria-label={`Cetak ${item.NoBukti}`}
+                            onClick={() => setPilihPembulatan(item)}
+                            disabled={printingId !== null}
                           >
-                            <CIcon icon={cilPencil} />
-                          </CButton>
-                        )}
-                      </CTableDataCell>
-                      <CTableDataCell>{idx + 1 + (page - 1) * perPage}</CTableDataCell>
-                      <CTableDataCell className="text-nowrap">{item.NoBukti}</CTableDataCell>
-                      <CTableDataCell className="text-nowrap">
+                            <Printer aria-hidden="true" />
+                          </Button>
+                          {canEditTaxCode && (
+                            <Button
+                              variant="outline"
+                              size="icon-sm"
+                              title={`Ubah kode pajak ${item.NoBukti}`}
+                              aria-label={`Ubah kode pajak ${item.NoBukti}`}
+                              onClick={() => openTaxCodeModal(item)}
+                            >
+                              <Pencil aria-hidden="true" className="text-destructive" />
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="tabular-nums">
+                        {idx + 1 + (page - 1) * perPage}
+                      </TableCell>
+                      <TableCell>{item.NoBukti}</TableCell>
+                      <TableCell className="tabular-nums">
                         {formatDateToDDMMYYYY(item.TglFaktur || '')}
-                      </CTableDataCell>
-                      <CTableDataCell className="text-nowrap">
+                      </TableCell>
+                      <TableCell className="tabular-nums">
                         {formatDateToDDMMYYYY(item.TglJthtmp || '')}
-                      </CTableDataCell>
-                      <CTableDataCell>{item.NamaDept}</CTableDataCell>
-                      <CTableDataCell>{item.KodeLgn}</CTableDataCell>
-                      <CTableDataCell>{item.NamaLgn}</CTableDataCell>
-                      <CTableDataCell>{item.NamaSales}</CTableDataCell>
-                      <CTableDataCell>{item.PoLanggan}</CTableDataCell>
-                      <CTableDataCell className="text-nowrap">{item.NoFakturP}</CTableDataCell>
-                      <CTableDataCell className="text-end">{formatRupiah(item.Dpp)}</CTableDataCell>
-                      <CTableDataCell className="text-end">{formatRupiah(item.PPN)}</CTableDataCell>
-                      <CTableDataCell className="text-end">
+                      </TableCell>
+                      <TableCell className="whitespace-normal">{item.NamaDept}</TableCell>
+                      <TableCell>{item.KodeLgn}</TableCell>
+                      <TableCell className="whitespace-normal">{item.NamaLgn}</TableCell>
+                      <TableCell className="whitespace-normal">{item.NamaSales}</TableCell>
+                      <TableCell className="whitespace-normal">{item.PoLanggan}</TableCell>
+                      <TableCell>{item.NoFakturP}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatRupiah(item.Dpp)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatRupiah(item.PPN)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
                         {formatRupiah(item.GrandTotal)}
-                      </CTableDataCell>
-                    </CTableRow>
+                      </TableCell>
+                    </TableRow>
                   ))}
-              </CTableBody>
-            </CTable>
+              </TableBody>
+            </Table>
+          </div>
 
-            <div className="d-flex justify-content-between mt-3">
-              <div>
-                <Pagination page={page} totalPages={totalPages} setPage={setPage} />
-              </div>
-              <div className="text-body-secondary small">Total {totalRows} faktur</div>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <Pagination page={page} totalPages={totalPages} setPage={setPage} />
             </div>
-          </CCardBody>
-        </CCard>
-      </CCol>
+            <div className="text-sm text-muted-foreground">Total {totalRows} faktur</div>
+          </div>
+        </CardContent>
+      </Card>
       <div style={{ display: 'none' }}>
-        <div ref={printRef}>
+        <div ref={printRef} className="print-doc">
           {printData && (
             <SalesInvoicePrint data={printData.data} pembulatan={printData.pembulatan} />
           )}
         </div>
       </div>
 
-      <CModal
-        visible={!!pilihPembulatan}
-        onClose={() => setPilihPembulatan(null)}
-        alignment="center"
-      >
-        <CModalHeader>
-          <CModalTitle>Cetak {pilihPembulatan?.NoBukti}</CModalTitle>
-        </CModalHeader>
-        <CModalBody>
-          Pilih pembulatan DPP. DPP Lain, PPN, dan Jumlah Tagihan dihitung ulang dari DPP yang sudah
-          dibulatkan.
-          <ul className="mb-0 mt-2">
-            <li>Ke atas: 100,10 menjadi 101,00</li>
-            <li>Ke bawah: 100,10 menjadi 100,00 (100,50 tetap menjadi 101,00)</li>
-          </ul>
-        </CModalBody>
-        <CModalFooter>
-          <CButton
-            color="secondary"
-            variant="outline"
-            onClick={() => printInvoice(pilihPembulatan, PEMBULATAN.BAWAH)}
-          >
-            Pembulatan ke Bawah
-          </CButton>
-          <CButton color="primary" onClick={() => printInvoice(pilihPembulatan, PEMBULATAN.ATAS)}>
-            Pembulatan ke Atas
-          </CButton>
-        </CModalFooter>
-      </CModal>
+      <Dialog open={!!pilihPembulatan} onOpenChange={(o) => !o && setPilihPembulatan(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cetak {pilihPembulatan?.NoBukti}</DialogTitle>
+          </DialogHeader>
+          <div className="text-sm">
+            Pilih pembulatan DPP. DPP Lain, PPN, dan Jumlah Tagihan dihitung ulang dari DPP yang
+            sudah dibulatkan.
+            <ul className="mt-2 list-disc pl-5">
+              <li>Ke atas: 100,10 menjadi 101,00</li>
+              <li>Ke bawah: 100,10 menjadi 100,00 (100,50 tetap menjadi 101,00)</li>
+            </ul>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => printInvoice(pilihPembulatan, PEMBULATAN.BAWAH)}
+            >
+              Pembulatan ke Bawah
+            </Button>
+            <Button onClick={() => printInvoice(pilihPembulatan, PEMBULATAN.ATAS)}>
+              Pembulatan ke Atas
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      <CModal
-        visible={!!taxCodeItem}
-        onClose={() => !savingTaxCode && setTaxCodeItem(null)}
-        alignment="center"
+      <Dialog
+        open={!!taxCodeItem}
+        onOpenChange={(o) => !o && !savingTaxCode && setTaxCodeItem(null)}
       >
-        <CModalHeader>
-          <CModalTitle>Ubah Kode Pajak {taxCodeItem?.NoBukti}</CModalTitle>
-        </CModalHeader>
-        <CModalBody>
-          <p>
-            Kode pajak saat ini: <strong>{taxCodeItem?.TaxTransactionCode || '-'}</strong>
-          </p>
-          <CFormSelect
-            label="Kode pajak baru"
-            value={newTaxCode}
-            onChange={(e) => setNewTaxCode(e.target.value)}
-            disabled={savingTaxCode}
-          >
-            <option value="">Pilih kode pajak</option>
-            {TAX_TRANSACTION_CODES.map((code) => (
-              <option key={code} value={code} disabled={code === taxCodeItem?.TaxTransactionCode}>
-                {code}
-              </option>
-            ))}
-          </CFormSelect>
-          {newTaxCode && (
-            <div className="mt-3">
-              Kode pajak akan diubah dari <strong>{taxCodeItem?.TaxTransactionCode || '-'}</strong>{' '}
-              menjadi <strong>{newTaxCode}</strong>.
-            </div>
-          )}
-        </CModalBody>
-        <CModalFooter>
-          <CButton
-            color="secondary"
-            variant="outline"
-            onClick={() => setTaxCodeItem(null)}
-            disabled={savingTaxCode}
-          >
-            Batal
-          </CButton>
-          <CButton color="primary" onClick={saveTaxCode} disabled={!newTaxCode || savingTaxCode}>
-            {savingTaxCode ? 'Menyimpan...' : 'Simpan'}
-          </CButton>
-        </CModalFooter>
-      </CModal>
-    </CRow>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ubah Kode Pajak {taxCodeItem?.NoBukti}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-4 text-sm">
+            <p>
+              Kode pajak saat ini: <strong>{taxCodeItem?.TaxTransactionCode || '-'}</strong>
+            </p>
+            <Field>
+              <FieldLabel htmlFor="sales-invoice-tax-code">Kode pajak baru</FieldLabel>
+              <Select
+                value={newTaxCode || ''}
+                onValueChange={setNewTaxCode}
+                disabled={savingTaxCode}
+              >
+                <SelectTrigger id="sales-invoice-tax-code" className="w-full">
+                  <SelectValue placeholder="Pilih kode pajak" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {TAX_TRANSACTION_CODES.map((code) => (
+                      <SelectItem
+                        key={code}
+                        value={String(code)}
+                        disabled={code === taxCodeItem?.TaxTransactionCode}
+                      >
+                        {code}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+            {newTaxCode && (
+              <div>
+                Kode pajak akan diubah dari{' '}
+                <strong>{taxCodeItem?.TaxTransactionCode || '-'}</strong> menjadi{' '}
+                <strong>{newTaxCode}</strong>.
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTaxCodeItem(null)} disabled={savingTaxCode}>
+              Batal
+            </Button>
+            <Button onClick={saveTaxCode} disabled={!newTaxCode || savingTaxCode}>
+              {savingTaxCode && <Spinner data-icon="inline-start" />}
+              {savingTaxCode ? 'Menyimpan...' : 'Simpan'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   )
 }
 

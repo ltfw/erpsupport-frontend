@@ -1,18 +1,23 @@
 import React from 'react'
+
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { AppContent, AppSidebar, AppFooter, AppHeader } from '../components/index'
+
+// The sidebar remembers open/collapsed in the cookie shadcn's SidebarProvider writes
+const sidebarOpenByDefault = () => !document.cookie.split('; ').includes('sidebar_state=false')
 
 const DefaultLayout = () => {
   return (
-    <div>
+    <SidebarProvider defaultOpen={sidebarOpenByDefault()}>
       <AppSidebar />
-      <div className="wrapper d-flex flex-column min-vh-100">
+      <SidebarInset className="min-w-0 bg-canvas">
         <AppHeader />
-        <div className="body flex-grow-1">
+        <div className="flex-1">
           <AppContent />
         </div>
         <AppFooter />
-      </div>
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }
 

@@ -1,23 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import {
-  CButton,
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CFormInput,
-  CFormLabel,
-  CFormSelect,
-  CFormSwitch,
-  CRow,
-  CTable,
-  CTableBody,
-  CTableDataCell,
-  CTableFoot,
-  CTableHead,
-  CTableHeaderCell,
-  CTableRow,
-} from '@coreui/react'
+import { FileSpreadsheet } from 'lucide-react'
 import axios from 'axios'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
@@ -26,6 +8,30 @@ import { id as localeId } from 'date-fns/locale'
 import 'react-datepicker/dist/react-datepicker.css'
 import Pagination from '../../components/Pagination'
 import CabangSelector from '../modals/CabangSelector'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 
 registerLocale('id', localeId)
 
@@ -269,8 +275,8 @@ const AgingARCollection = () => {
     setPage(1)
   }
 
-  const handleOutstandingOnlyChange = (e) => {
-    const value = e.target.checked
+  const handleOutstandingOnlyChange = (checked) => {
+    const value = checked
     setOutstandingOnly(value)
     localStorage.setItem(`${STORAGE_KEY}_outstandingOnly`, String(value))
     setPage(1)
@@ -376,186 +382,205 @@ const AgingARCollection = () => {
   }
 
   return (
-    <>
-      <CRow>
-        <CCol xs>
-          <CCard className="mb-4">
-            <CCardHeader className="d-flex justify-content-between align-items-center">
-              <span>Aging AR &amp; Collection</span>
-              <CButton color="success" size="sm" onClick={exportToExcel}>
-                Export Excel
-              </CButton>
-            </CCardHeader>
-            <CCardBody>
-              <CRow className="g-2 mb-3 align-items-end">
-                <CCol xs={12} sm={2}>
-                  <CFormLabel>Cabang</CFormLabel>
-                  <div className="d-grid">
-                    <CabangSelector
-                      fullWidth
-                      onSelect={handleCabangSelect}
-                      selectedItems={selectedCabang}
-                    />
-                  </div>
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <CFormLabel>Tgl. Awal</CFormLabel>
-                  <DatePicker
-                    selected={parseISO(tglAwal)}
-                    onChange={handleTglAwalChange}
-                    maxDate={parseISO(tglAkhir)}
-                    dateFormat="dd/MM/yyyy"
-                    placeholderText="dd/mm/yyyy"
-                    locale="id"
-                    className="form-control"
-                    wrapperClassName="w-100"
-                    showMonthDropdown
-                    showYearDropdown
-                    dropdownMode="select"
-                  />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <CFormLabel>Tgl. Akhir</CFormLabel>
-                  <DatePicker
-                    selected={parseISO(tglAkhir)}
-                    onChange={handleTglAkhirChange}
-                    minDate={parseISO(tglAwal)}
-                    dateFormat="dd/MM/yyyy"
-                    placeholderText="dd/mm/yyyy"
-                    locale="id"
-                    className="form-control"
-                    wrapperClassName="w-100"
-                    showMonthDropdown
-                    showYearDropdown
-                    dropdownMode="select"
-                  />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <CFormLabel>Tampil</CFormLabel>
-                  <CFormSelect value={perPage} onChange={handlePerPageChange}>
-                    <option value="10">10</option>
-                    <option value="20">20</option>
-                    <option value="50">50</option>
-                    <option value="10000">All</option>
-                  </CFormSelect>
-                </CCol>
-                <CCol xs={12} sm={4}>
-                  <CFormLabel>Nama / Kode Customer</CFormLabel>
-                  <CFormInput
-                    type="text"
-                    placeholder="Search Customer..."
-                    value={search}
-                    onChange={handleSearchChange}
-                  />
-                </CCol>
-              </CRow>
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Aging AR &amp; Collection</CardTitle>
+          <CardAction>
+            <Button variant="outline" size="sm" onClick={exportToExcel}>
+              <FileSpreadsheet
+                data-icon="inline-start"
+                aria-hidden="true"
+                className="text-success"
+              />
+              Export Excel
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Cabang" className="lg:col-span-2">
+              <CabangSelector
+                fullWidth
+                onSelect={handleCabangSelect}
+                selectedItems={selectedCabang}
+              />
+            </FilterField>
+            <FilterField label="Tgl. Awal" htmlFor="aging-ar-tgl-awal" className="lg:col-span-2">
+              <DatePicker
+                id="aging-ar-tgl-awal"
+                selected={parseISO(tglAwal)}
+                onChange={handleTglAwalChange}
+                maxDate={parseISO(tglAkhir)}
+                dateFormat="dd/MM/yyyy"
+                placeholderText="dd/mm/yyyy"
+                locale="id"
+                customInput={<Input />}
+                wrapperClassName="w-full"
+                showMonthDropdown
+                showYearDropdown
+                dropdownMode="select"
+              />
+            </FilterField>
+            <FilterField label="Tgl. Akhir" htmlFor="aging-ar-tgl-akhir" className="lg:col-span-2">
+              <DatePicker
+                id="aging-ar-tgl-akhir"
+                selected={parseISO(tglAkhir)}
+                onChange={handleTglAkhirChange}
+                minDate={parseISO(tglAwal)}
+                dateFormat="dd/MM/yyyy"
+                placeholderText="dd/mm/yyyy"
+                locale="id"
+                customInput={<Input />}
+                wrapperClassName="w-full"
+                showMonthDropdown
+                showYearDropdown
+                dropdownMode="select"
+              />
+            </FilterField>
+            <FilterField label="Tampil" htmlFor="aging-ar-per-page" className="lg:col-span-2">
+              <Select
+                value={String(perPage)}
+                onValueChange={(value) => handlePerPageChange({ target: { value } })}
+              >
+                <SelectTrigger id="aging-ar-per-page" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="10000">All</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField
+              label="Nama / Kode Customer"
+              htmlFor="aging-ar-search"
+              className="lg:col-span-4"
+            >
+              <Input
+                id="aging-ar-search"
+                type="text"
+                placeholder="Search Customer..."
+                value={search}
+                onChange={handleSearchChange}
+              />
+            </FilterField>
+          </div>
 
-              <div className="d-flex justify-content-between align-items-center gap-3 mb-2">
-                <div className="small text-muted">
-                  Posisi piutang dihitung per {formatTanggal(tglAkhir)}. Kolom Pelunasan, Pelunasan
-                  SSP, dan Sisa Piutang JT Bln Sebelumnya mengacu ke {formatTanggal(tglAwal)}.
-                </div>
-                <CFormSwitch
-                  id="outstandingOnly"
-                  className="flex-shrink-0 mb-0"
-                  label="Hanya faktur outstanding"
-                  checked={outstandingOnly}
-                  onChange={handleOutstandingOnlyChange}
-                />
-              </div>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="text-sm text-muted-foreground">
+              Posisi piutang dihitung per {formatTanggal(tglAkhir)}. Kolom Pelunasan, Pelunasan SSP,
+              dan Sisa Piutang JT Bln Sebelumnya mengacu ke {formatTanggal(tglAwal)}.
+            </div>
+            <Field orientation="horizontal" className="w-auto shrink-0 gap-2">
+              <Switch
+                id="outstandingOnly"
+                checked={outstandingOnly}
+                onCheckedChange={handleOutstandingOnlyChange}
+              />
+              <FieldLabel htmlFor="outstandingOnly">Hanya faktur outstanding</FieldLabel>
+            </Field>
+          </div>
 
-              <div className="table-responsive">
-                <CTable hover striped bordered small>
-                  <CTableHead>
-                    <CTableRow className="text-center align-middle">
-                      <CTableHeaderCell scope="col">No</CTableHeaderCell>
+          <div className="overflow-hidden rounded-lg border">
+            <Table>
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center">
+                    No
+                  </TableHead>
+                  {COLUMNS.map((col) => (
+                    <TableHead
+                      key={col.key}
+                      className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-center whitespace-nowrap"
+                    >
+                      {col.label}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading && (
+                  <TableRow>
+                    <TableCell colSpan={COLUMNS.length + 1} className="py-4 text-center">
+                      Memuat data...
+                    </TableCell>
+                  </TableRow>
+                )}
+
+                {!loading && data.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={COLUMNS.length + 1} className="py-4 text-center">
+                      <Empty className="border-0 p-6">
+                        <EmptyHeader>
+                          <EmptyTitle>Tidak ada data</EmptyTitle>
+                        </EmptyHeader>
+                      </Empty>
+                    </TableCell>
+                  </TableRow>
+                )}
+
+                {!loading &&
+                  data.map((item, idx) => (
+                    <TableRow key={`${item.NoFaktur}-${idx}`}>
+                      <TableCell className="text-center tabular-nums">
+                        {idx + 1 + (page - 1) * perPage}
+                      </TableCell>
                       {COLUMNS.map((col) => (
-                        <CTableHeaderCell
+                        <TableCell
                           key={col.key}
-                          scope="col"
-                          style={{ whiteSpace: 'nowrap' }}
+                          className={
+                            isNumeric(col.type)
+                              ? 'text-right tabular-nums'
+                              : col.type === 'date'
+                                ? 'text-center tabular-nums'
+                                : undefined
+                          }
+                          style={
+                            col.type === 'multiline'
+                              ? { whiteSpace: 'pre-line' }
+                              : { whiteSpace: 'nowrap' }
+                          }
                         >
-                          {col.label}
-                        </CTableHeaderCell>
+                          {cellText(col, item)}
+                        </TableCell>
                       ))}
-                    </CTableRow>
-                  </CTableHead>
-                  <CTableBody>
-                    {loading && (
-                      <CTableRow>
-                        <CTableDataCell colSpan={COLUMNS.length + 1} className="text-center py-4">
-                          Memuat data...
-                        </CTableDataCell>
-                      </CTableRow>
-                    )}
+                    </TableRow>
+                  ))}
+              </TableBody>
 
-                    {!loading && data.length === 0 && (
-                      <CTableRow>
-                        <CTableDataCell colSpan={COLUMNS.length + 1} className="text-center py-4">
-                          Tidak ada data
-                        </CTableDataCell>
-                      </CTableRow>
-                    )}
+              {summary && (
+                <TableFooter>
+                  <TableRow className="font-bold">
+                    <TableCell className="text-center">-</TableCell>
+                    {COLUMNS.map((col, idx) => (
+                      <TableCell
+                        key={col.key}
+                        className={col.sum ? 'text-right tabular-nums' : undefined}
+                        style={{ whiteSpace: 'nowrap' }}
+                      >
+                        {idx === 0 ? 'TOTAL' : col.sum ? formatThousand(summary[col.key]) : ''}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                </TableFooter>
+              )}
+            </Table>
+          </div>
 
-                    {!loading &&
-                      data.map((item, idx) => (
-                        <CTableRow key={`${item.NoFaktur}-${idx}`}>
-                          <CTableDataCell className="text-center">
-                            {idx + 1 + (page - 1) * perPage}
-                          </CTableDataCell>
-                          {COLUMNS.map((col) => (
-                            <CTableDataCell
-                              key={col.key}
-                              className={
-                                isNumeric(col.type)
-                                  ? 'text-end'
-                                  : col.type === 'date'
-                                    ? 'text-center'
-                                    : undefined
-                              }
-                              style={
-                                col.type === 'multiline'
-                                  ? { whiteSpace: 'pre-line' }
-                                  : { whiteSpace: 'nowrap' }
-                              }
-                            >
-                              {cellText(col, item)}
-                            </CTableDataCell>
-                          ))}
-                        </CTableRow>
-                      ))}
-                  </CTableBody>
-
-                  {summary && (
-                    <CTableFoot>
-                      <CTableRow className="fw-bold">
-                        <CTableDataCell className="text-center">-</CTableDataCell>
-                        {COLUMNS.map((col, idx) => (
-                          <CTableDataCell
-                            key={col.key}
-                            className={col.sum ? 'text-end' : undefined}
-                            style={{ whiteSpace: 'nowrap' }}
-                          >
-                            {idx === 0 ? 'TOTAL' : col.sum ? formatThousand(summary[col.key]) : ''}
-                          </CTableDataCell>
-                        ))}
-                      </CTableRow>
-                    </CTableFoot>
-                  )}
-                </CTable>
-              </div>
-
-              <div className="d-flex justify-content-between align-items-center mt-3">
-                <div>
-                  <Pagination page={page} totalPages={totalPages} setPage={handlePageChange} />
-                </div>
-                <div className="text-muted small">Total {totalRows} faktur</div>
-              </div>
-            </CCardBody>
-          </CCard>
-        </CCol>
-      </CRow>
-    </>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <Pagination page={page} totalPages={totalPages} setPage={handlePageChange} />
+            </div>
+            <div className="text-sm text-muted-foreground">Total {totalRows} faktur</div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 
