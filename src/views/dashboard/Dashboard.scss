@@ -412,7 +412,8 @@
   background: var(--dash-surface);
 }
 
-.dash-panel--trend {
+.dash-panel--trend,
+.dash-panel--wide {
   grid-column: 1 / -1;
 }
 
@@ -482,8 +483,8 @@
 
 .dash-mix__chart {
   position: relative;
-  flex: 0 0 220px;
-  height: 220px;
+  flex: 0 0 180px;
+  height: 180px;
 }
 
 .dash-mix__legend {
@@ -526,6 +527,120 @@
 
   .dash-mix__label {
     grid-column: 2;
+  }
+}
+
+// The grid stretches this card to its neighbour's height; the month chart takes the rest
+.dash-panel--mix {
+  display: flex;
+  flex-direction: column;
+
+  // No share chart (January): centre the pie in the leftover height
+  .dash-mix:last-child {
+    margin-block: auto;
+  }
+}
+
+.dash-doar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+
+  &:last-child {
+    margin-block: auto;
+  }
+}
+
+.dash-doar__value {
+  flex: 0 0 auto;
+  margin: 0;
+  font-size: 2.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+
+  span {
+    font-size: 1rem;
+    letter-spacing: 0;
+    color: var(--dash-text-secondary);
+  }
+}
+
+.dash-doar__parts {
+  flex: 1 1 260px;
+  margin: 0;
+  font-size: 0.875rem;
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--dash-line);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  dt {
+    font-weight: 400;
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.dash-doar__note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--dash-text-secondary);
+}
+
+.dash-share {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--dash-line);
+}
+
+.dash-share__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.dash-share__title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.dash-share__change {
+  font-size: 0.8125rem;
+  color: var(--dash-text-secondary);
+}
+
+.dash-share__chart {
+  position: relative;
+  flex: 1;
+  min-height: 120px;
+
+  // Out of flow, so the canvas follows the card's height and never props it open
+  canvas {
+    position: absolute;
+    inset: 0;
   }
 }
 

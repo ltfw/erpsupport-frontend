@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import axios from 'axios'
 import { Chart } from 'chart.js'
 import { Settings } from 'lucide-react'
-import { BarChart, PieChart } from '../../components/charts/Chart'
+import { BarChart, LineChart, PieChart } from '../../components/charts/Chart'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -296,6 +296,229 @@ const pieSliceLabels = {
   },
 }
 
+// Prints the value above the last point, the chosen month
+const lineEndLabel = {
+  id: 'dashLineEndLabel',
+  afterDatasetsDraw(chart, _args, opts) {
+    const point = chart.getDatasetMeta(0)?.data.at(-1)
+    if (!point || !opts.text) return
+    const { x, y } = point.getProps(['x', 'y'], true)
+    const { ctx } = chart
+    ctx.save()
+    ctx.font = `700 13px ${opts.font}`
+    ctx.fillStyle = opts.color
+    ctx.textAlign = 'right'
+    ctx.textBaseline = 'bottom'
+    ctx.fillText(opts.text, x + 6, y - 9)
+    ctx.restore()
+  },
+}
+
+// Small line chart, January to the chosen month, that fills the rest of its card.
+// points: [{ bulan, value, detail }]; needs two months with a value to be a trend.
+const MonthLine = ({ title, change, points, format, tick, color, tokens }) => {
+  if (points.filter((d) => d.value !== null).length < 2) return null
+  const last = points.length - 1
+
+  const data = {
+    labels: points.map((d) => BULAN[d.bulan - 1]),
+    datasets: [
+      {
+        label: title,
+        data: points.map((d) => d.value),
+        borderColor: color,
+        backgroundColor: color,
+        borderWidth: 2,
+        pointRadius: points.map((_, i) => (i === last ? 4 : 2)),
+        pointHoverRadius: 5,
+        clip: false,
+      },
+    ],
+  }
+
+  const options = {
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    layout: { padding: { top: 24, right: 8 } },
+    plugins: {
+      dashLineEndLabel: {
+        color: tokens.strong,
+        font: tokens.font,
+        text: points[last].value === null ? '' : format(points[last].value),
+      },
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: (ctx) => format(ctx.parsed.y),
+          afterLabel: (ctx) => points[ctx.dataIndex].detail,
+        },
+      },
+    },
+    scales: {
+      x: {
+        grid: { display: false },
+        ticks: { color: tokens.text },
+        border: { display: false },
+      },
+      y: {
+        beginAtZero: true,
+        border: { display: false },
+        grid: { color: tokens.grid },
+        ticks: { color: tokens.text, maxTicksLimit: 4, callback: tick },
+      },
+    },
+  }
+
+  return (
+    <div className="dash-share">
+      <div className="dash-share__head">
+        <h3 className="dash-share__title">{title}</h3>
+        {change && <span className="dash-share__change">{change}</span>}
+      </div>
+      <div className="dash-share__chart">
+        <LineChart
+          data={data}
+          options={options}
+          plugins={[lineEndLabel]}
+          aria-label={`${title}: ${points
+            .map((d) => `${BULAN[d.bulan - 1]} ${d.value === null ? 'tidak ada' : format(d.value)}`)
+            .join(', ')}`}
+        />
+      </div>
+    </div>
+  )
+}
+
+// "Naik 2,3 poin dari Oktober", from the last two months; null when either has no value.
+// Compares the rounded figures, so the text agrees with the numbers on screen.
+const changeText = (points, digits, unit) => {
+  const [before, now] = points.slice(-2)
+  if (!now || now.value === null || before.value === null) return null
+  const scale = 10 ** digits
+  const diff = (Math.round(now.value * scale) - Math.round(before.value * scale)) / scale
+  const prevMonth = BULAN_PANJANG[before.bulan - 1]
+  if (diff === 0) return `Sama dengan ${prevMonth}`
+  return `${diff > 0 ? 'Naik' : 'Turun'} ${nf(digits).format(Math.abs(diff))} ${unit} dari ${prevMonth}`
+}
+
+// E-Katalog's share of sales month by month
+const EKatalogShare = ({ trend, tokens }) => {
+  const points = trend.map((t) => {
+    const total = t.reguler + t.eKatalog
+    return {
+      bulan: t.bulan,
+      value: total > 0 ? (t.eKatalog / total) * 100 : null,
+      detail: rupiahShort(t.eKatalog),
+    }
+  })
+  return (
+    <MonthLine
+      title="Porsi E-Katalog per bulan"
+      change={changeText(points, 1, 'poin')}
+      points={points}
+      format={(v) => pct(v)}
+      tick={(v) => `${nf(0).format(v)}%`}
+      color={tokens.series2}
+      tokens={tokens}
+    />
+  )
+}
+
+const DOAR_BASIS_OPTIONS = [
+  { value: 'all', label: 'All AR' },
+  { value: 'dpp', label: 'DPP only' },
+]
+
+// DOAR (days of outstanding receivable) of the chosen month, with the figures behind it.
+// The receivable counts either in full or without its PPN.
+const DoarCard = ({ doar: months, month, isCurrentMonth, asOfDate, tokens }) => {
+  const [basis, setBasis] = useState('all')
+  const dppOnly = basis === 'dpp'
+  const doar = months.map((d) => (dppOnly ? { ...d, piutang: d.piutangDpp, hari: d.hariDpp } : d))
+  const now = doar[doar.length - 1]
+  const year = month.slice(0, 4)
+  const monthLabel = `${BULAN_PANJANG[now.bulan - 1]} ${year}`
+  const posisi = isCurrentMonth
+    ? formatTanggal(asOfDate)
+    : formatTanggal(`${month}-${now.jumlahHari}`)
+  const hari = (v) => `${nf(1).format(v)} hari`
+  const points = doar.map((d) => ({
+    bulan: d.bulan,
+    value: d.hari,
+    detail:
+      d.hari === null
+        ? ''
+        : [
+            `${dppOnly ? 'Piutang DPP' : 'Piutang'} ${rupiahShort(d.piutang)}`,
+            `Penjualan bersih ${rupiahShort(d.penjualanBersih)}`,
+          ],
+  }))
+
+  return (
+    <Panel
+      title="DOAR"
+      note={`${monthLabel}, di luar Satoria Group dan faktur outlet bermasalah`}
+      className="dash-panel--mix"
+      action={
+        <PillTabs
+          items={DOAR_BASIS_OPTIONS}
+          value={basis}
+          onChange={setBasis}
+          label="Dasar piutang DOAR"
+          controls="dash-doar"
+          compact
+        />
+      }
+    >
+      <div className="dash-doar" id="dash-doar">
+        <p className="dash-doar__value">
+          {now.hari === null ? '–' : nf(1).format(now.hari)}
+          {now.hari !== null && <span> hari</span>}
+        </p>
+        <dl className="dash-doar__parts">
+          <div>
+            <dt>
+              {dppOnly ? 'Piutang DPP' : 'Piutang'} per {posisi}
+            </dt>
+            <dd title={now.piutang === null ? undefined : rupiahFull(now.piutang)}>
+              {now.piutang === null ? '–' : rupiahShort(now.piutang)}
+            </dd>
+          </div>
+          <div>
+            <dt>Penjualan bersih</dt>
+            <dd title={rupiahFull(now.penjualanBersih)}>{rupiahShort(now.penjualanBersih)}</dd>
+          </div>
+          <div>
+            <dt>Jumlah hari</dt>
+            <dd>{now.jumlahHari}</dd>
+          </div>
+        </dl>
+        {now.hari === null && (
+          <p className="dash-doar__note">
+            {now.piutang === null
+              ? 'Data piutang baru tersedia mulai Maret 2025.'
+              : 'Belum ada penjualan bersih di bulan ini.'}
+          </p>
+        )}
+      </div>
+      <MonthLine
+        title="DOAR per bulan"
+        // A running month has sales for part of its days only, so it isn't comparable yet
+        change={
+          isCurrentMonth
+            ? `Sementara, penjualan s.d. ${Number(asOfDate.slice(8))} ${BULAN[now.bulan - 1]}`
+            : changeText(points, 1, 'hari')
+        }
+        points={points}
+        format={hari}
+        tick={(v) => nf(0).format(v)}
+        color={tokens.series1}
+        tokens={tokens}
+      />
+    </Panel>
+  )
+}
+
 // Share of sales by tipe jual, for the chosen month or the year to that month
 const SalesMix = ({ trend, month, tokens }) => {
   const [range, setRange] = useState('bulan')
@@ -351,6 +574,7 @@ const SalesMix = ({ trend, month, tokens }) => {
     <Panel
       title="Tren penjualan per tipe jual"
       note={`Porsi Reguler dan E-Katalog, ${periodLabel}`}
+      className="dash-panel--mix"
       action={
         <Button
           variant="link"
@@ -383,6 +607,7 @@ const SalesMix = ({ trend, month, tokens }) => {
           </ul>
         </div>
       )}
+      <EKatalogShare trend={trend} tokens={tokens} />
     </Panel>
   )
 }
@@ -605,7 +830,7 @@ const RankBars = ({
 
 const shareOf = (value, total) => (total > 0 ? pct((value / total) * 100) : '')
 
-const CabangSales = ({ perCabang, total, monthLabel, tokens }) => {
+const CabangSales = ({ perCabang, total, monthLabel, tokens, className }) => {
   const rows = [...perCabang]
     .sort((a, b) => b.penjualan - a.penjualan)
     .map((c) => ({
@@ -618,6 +843,7 @@ const CabangSales = ({ perCabang, total, monthLabel, tokens }) => {
   return (
     <Panel
       title="Penjualan per cabang"
+      className={className}
       note={
         <>
           {monthLabel}
@@ -1495,7 +1721,8 @@ const Dashboard = () => {
   const [error, setError] = useState('')
   const [showTargets, setShowTargets] = useState(false)
   const [showOutlets, setShowOutlets] = useState(false)
-  const [topProdukN, setTopProdukN] = useState(5)
+  // 10 by default, the same height as Pelanggan teratas beside it
+  const [topProdukN, setTopProdukN] = useState(10)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -1584,6 +1811,13 @@ const Dashboard = () => {
     }
     return rows
   }, [p])
+
+  // Produk terlaris and Pelanggan teratas share the last row. When the cards between the trend
+  // and that row are an odd number, the last of them takes the full width.
+  const showCabang = data?.scope.cabang.length !== 1
+  const oddCards =
+    [true, data?.doar, ar, data?.outletBermasalah, true, showCabang].filter(Boolean).length % 2 ===
+    1
 
   const scopeName = (() => {
     if (!data) return ''
@@ -1690,41 +1924,15 @@ const Dashboard = () => {
 
             <SalesMix trend={p.trend} month={data.period.month} tokens={tokens} />
 
-            <Panel
-              title="Produk terlaris"
-              note={`${topProdukN} teratas menurut nilai penjualan, ${monthLabel}`}
-              action={
-                p.topProduk.length > 5 && (
-                  <PillTabs
-                    items={TOP_N_OPTIONS}
-                    value={topProdukN}
-                    onChange={setTopProdukN}
-                    label="Jumlah produk"
-                    controls="dash-top-produk"
-                    compact
-                  />
-                )
-              }
-            >
-              {p.topProduk.length === 0 ? (
-                <p className="dash-empty">Belum ada penjualan di periode ini.</p>
-              ) : (
-                <RankBars
-                  id="dash-top-produk"
-                  rows={p.topProduk.slice(0, topProdukN).map((r, i) => ({
-                    key: r.kode,
-                    label: `${i + 1}. ${r.nama}`,
-                    value: r.penjualan,
-                    after: shareOf(r.penjualan, p.penjualan),
-                    detail: `Kode ${r.kode}`,
-                  }))}
-                  tokens={tokens}
-                  caption={`Produk terlaris, ${monthLabel}`}
-                  labelsAbove
-                  afterHeader="Porsi dari total penjualan"
-                />
-              )}
-            </Panel>
+            {data.doar && (
+              <DoarCard
+                doar={data.doar}
+                month={data.period.month}
+                isCurrentMonth={data.period.isCurrentMonth}
+                asOfDate={data.period.asOfDate}
+                tokens={tokens}
+              />
+            )}
 
             {ar && (
               <Panel
@@ -1786,7 +1994,11 @@ const Dashboard = () => {
               <ProblemOutlets data={data.outletBermasalah} onEdit={() => setShowOutlets(true)} />
             )}
 
-            <Panel title="Penjualan per grup pelanggan" note={monthLabel}>
+            <Panel
+              title="Penjualan per grup pelanggan"
+              note={monthLabel}
+              className={!showCabang && oddCards ? 'dash-panel--wide' : ''}
+            >
               {grupRows.length === 0 ? (
                 <p className="dash-empty">Belum ada penjualan di periode ini.</p>
               ) : (
@@ -1804,14 +2016,51 @@ const Dashboard = () => {
               )}
             </Panel>
 
-            {data.scope.cabang.length !== 1 && (
+            {showCabang && (
               <CabangSales
                 perCabang={p.perCabang}
                 total={p.penjualan}
                 monthLabel={monthLabel}
                 tokens={tokens}
+                className={oddCards ? 'dash-panel--wide' : ''}
               />
             )}
+
+            <Panel
+              title="Produk terlaris"
+              note={`${topProdukN} teratas menurut nilai penjualan, ${monthLabel}`}
+              action={
+                p.topProduk.length > 5 && (
+                  <PillTabs
+                    items={TOP_N_OPTIONS}
+                    value={topProdukN}
+                    onChange={setTopProdukN}
+                    label="Jumlah produk"
+                    controls="dash-top-produk"
+                    compact
+                  />
+                )
+              }
+            >
+              {p.topProduk.length === 0 ? (
+                <p className="dash-empty">Belum ada penjualan di periode ini.</p>
+              ) : (
+                <RankBars
+                  id="dash-top-produk"
+                  rows={p.topProduk.slice(0, topProdukN).map((r, i) => ({
+                    key: r.kode,
+                    label: `${i + 1}. ${r.nama}`,
+                    value: r.penjualan,
+                    after: shareOf(r.penjualan, p.penjualan),
+                    detail: `Kode ${r.kode}`,
+                  }))}
+                  tokens={tokens}
+                  caption={`Produk terlaris, ${monthLabel}`}
+                  labelsAbove
+                  afterHeader="Porsi dari total penjualan"
+                />
+              )}
+            </Panel>
 
             <Panel
               title="Pelanggan teratas"
@@ -1842,6 +2091,8 @@ const Dashboard = () => {
             PNL. {monthLabel}: Total Penjualan {rupiahFull(p.penjualan)} − retur{' '}
             {rupiahFull(p.retur)} − diskon distributor {rupiahFull(p.diskonDistributor)} = Penjualan
             Bersih {rupiahFull(p.penjualanBersih)}. Faktur klaim diskon (DSI) tidak ikut dihitung.
+            {data.doar &&
+              ' DOAR = piutang akhir bulan ÷ penjualan bersih bulan itu × jumlah hari di bulan itu. All AR = piutang termasuk PPN, DPP only = tanpa PPN. Satoria Group dan faktur outlet bermasalah tidak ikut dihitung, baik di piutang maupun penjualannya.'}
             {target &&
               ' Pencapaian sales = total penjualan − retur, sama dengan Laporan Penjualan. Pencapaian collection = pelunasan piutang di bulan ini termasuk SSP, tanpa pembayaran faktur klaim diskon (DSI).'}
           </p>
