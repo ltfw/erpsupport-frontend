@@ -1,43 +1,44 @@
 import { useEffect, useState } from 'react'
-import DatePicker from '../../base/datepicker/DatePicker'
 import { formatDateToDDMMYYYY, getCurrentDateTimeFormatted } from '../../../utils/Date'
 import pdfMake from 'pdfmake/build/pdfmake'
 import 'pdfmake/build/vfs_fonts'
 
 // pdfMake.vfs = pdfFonts.pdfMake.vfs;
 
-import {
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CDropdown,
-  CDropdownItem,
-  CDropdownMenu,
-  CDropdownToggle,
-  CFormSelect,
-  CNav,
-  CNavItem,
-  CNavLink,
-  CRow,
-  CTabContent,
-  CTabPane,
-} from '@coreui/react'
+import { ChevronDown, FileSpreadsheet, FileText, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import { DataTable } from 'src/components'
 import axios from 'axios'
-import CIcon from '@coreui/icons-react'
-import { cilPencil, cilPrint, cilSpreadsheet, cilTrash } from '@coreui/icons'
-import FilterReport from '../../modals/FilterReport'
 import BarangSelector from '../../modals/BarangSelector'
 import CabangSelector from '../../modals/CabangSelector'
 import SupplierSelector from '../../modals/SupplierSelector'
 import PenjualanSummarySubdist from './PenjualanSummarySubdist'
 import PenjualanSummarySalesman from './PenjualanSummarySalesman'
 import { getMonthDateRange, getRecentMonthOptions } from '../../../utils/Date'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
 const MONTH_OPTIONS = getRecentMonthOptions()
@@ -954,199 +955,205 @@ const Penjualan = () => {
   }
 
   return (
-    <>
-      {/* <FilterReport
-        visible={showFilterModal}
-        onClose={() => setShowFilterModal(false)}
-        onExport={exportToExcel} // Call exportToExcel from modal if needed
-      /> */}
-
-      <CRow>
-        <CCol xs>
-          <CCard className="mb-4">
-            <CCardHeader>
-              Data Sales
-              {activeTab === 'detail' && (
-                <CDropdown className="float-end">
-                  <CDropdownToggle color="warning" size="sm">
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Data Sales</CardTitle>
+          {activeTab === 'detail' && (
+            <CardAction>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm">
                     Export
-                  </CDropdownToggle>
-                  <CDropdownMenu>
-                    <CDropdownItem onClick={exportToExcel}>
-                      <CIcon icon={cilSpreadsheet} className="me-2" />
+                    <ChevronDown aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem onSelect={exportToExcel}>
+                      <FileSpreadsheet aria-hidden="true" className="text-success" />
                       Excel
-                    </CDropdownItem>
-                    <CDropdownItem onClick={exportToPDF}>
-                      <CIcon icon={cilPrint} className="me-2" />
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={exportToPDF}>
+                      <FileText aria-hidden="true" />
                       Pdf
-                    </CDropdownItem>
-                  </CDropdownMenu>
-                </CDropdown>
-              )}
-            </CCardHeader>
-            <CCardBody>
-              <CNav variant="tabs" className="mb-3">
-                <CNavItem>
-                  <CNavLink
-                    active={activeTab === 'detail'}
-                    onClick={() => setActiveTab('detail')}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    Detail
-                  </CNavLink>
-                </CNavItem>
-                {canViewSubdist && (
-                  <CNavItem>
-                    <CNavLink
-                      active={activeTab === 'subdist'}
-                      onClick={() => setActiveTab('subdist')}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      Summary per Subdist
-                    </CNavLink>
-                  </CNavItem>
-                )}
-                <CNavItem>
-                  <CNavLink
-                    active={activeTab === 'salesman'}
-                    onClick={() => setActiveTab('salesman')}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    Per Cabang Per Salesman
-                  </CNavLink>
-                </CNavItem>
-              </CNav>
-              <div className="mb-3">
-                <CRow>
-                  <CCol xs={12} sm={2} className="d-grid">
-                    <CabangSelector
-                      onSelect={(items) => {
-                        console.log('Selected items:', items)
-                        setSelectedCabang(items)
-                      }}
-                    />
-                  </CCol>
-                  <CCol xs={12} sm={2} className="d-grid">
-                    <SupplierSelector
-                      onSelect={(items) => {
-                        console.log('Selected items:', items)
-                        setSelectedSupplier(items)
-                      }}
-                    />
-                  </CCol>
-                  <CCol xs={12} sm={2} className="d-grid">
-                    <BarangSelector
-                      onSelect={(items) => {
-                        console.log('Selected items:', items)
-                        setSelectedBarang(items)
-                      }}
-                    />
-                  </CCol>
-                  <CCol xs={12} sm={2}>
-                    <CFormSelect
-                      aria-label="Jenis periode"
-                      value={periodMode}
-                      onChange={(e) => changePeriodMode(e.target.value)}
-                    >
-                      <option value="bulan">Periode bulanan</option>
-                      <option value="tanggal">Rentang tanggal</option>
-                    </CFormSelect>
-                  </CCol>
-                  {periodMode === 'bulan' ? (
-                    <CCol xs={12} sm={2}>
-                      <CFormSelect
-                        aria-label="Bulan"
-                        value={month}
-                        onChange={(e) => applyMonth(e.target.value)}
-                      >
-                        {MONTH_OPTIONS.map((m) => (
-                          <option key={m.value} value={m.value}>
-                            {m.label}
-                          </option>
-                        ))}
-                      </CFormSelect>
-                    </CCol>
-                  ) : (
-                    <>
-                      <CCol xs={12} sm={2}>
-                        <DatePicker
-                          onChange={setStartDate}
-                          value={startDate}
-                          placeholder="Tanggal mulai"
-                        />
-                      </CCol>
-                      <CCol xs={12} sm={2}>
-                        <DatePicker
-                          onChange={setEndDate}
-                          value={endDate}
-                          placeholder="Tanggal akhir"
-                        />
-                      </CCol>
-                    </>
-                  )}
-                </CRow>
-                {rangeError && <div className="text-danger small mt-2">{rangeError}</div>}
-              </div>
-              <div className="mb-3">
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Search by name or code"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value)
-                    loadDataSales(
-                      1,
-                      perPage,
-                      e.target.value,
-                      selectedCabang,
-                      selectedSupplier,
-                      selectedBarang,
-                      startDate,
-                      endDate,
-                    ) // Ensure it loads page 1
-                  }}
-                />
-              </div>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </CardAction>
+          )}
+        </CardHeader>
+        <CardContent>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-6">
+            <TabsList>
+              <TabsTrigger value="detail">Detail</TabsTrigger>
+              {canViewSubdist && <TabsTrigger value="subdist">Summary per Subdist</TabsTrigger>}
+              <TabsTrigger value="salesman">Per Cabang Per Salesman</TabsTrigger>
+            </TabsList>
 
-              <CTabContent>
-                <CTabPane visible={activeTab === 'detail'}>
-                  <DataTable
-                    dense
-                    title="Sales List"
-                    columns={column}
-                    data={data}
-                    progressPending={loading}
-                    pagination
-                    paginationServer
-                    paginationTotalRows={totalRows}
-                    onChangeRowsPerPage={handlePerRowsChange}
-                    onChangePage={handlePageChange}
-                    button
+            <div className="flex flex-col gap-2">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+                <FilterField label="Cabang" className="lg:col-span-2">
+                  <CabangSelector
+                    onSelect={(items) => {
+                      console.log('Selected items:', items)
+                      setSelectedCabang(items)
+                    }}
+                    fullWidth
                   />
-                </CTabPane>
-                {canViewSubdist && (
-                  <CTabPane visible={activeTab === 'subdist'}>
-                    <PenjualanSummarySubdist
-                      active={activeTab === 'subdist'}
-                      rangeError={rangeError}
-                      filters={summaryFilters}
-                    />
-                  </CTabPane>
+                </FilterField>
+                <FilterField label="Supplier" className="lg:col-span-2">
+                  <SupplierSelector
+                    onSelect={(items) => {
+                      console.log('Selected items:', items)
+                      setSelectedSupplier(items)
+                    }}
+                    fullWidth
+                  />
+                </FilterField>
+                <FilterField label="Barang" className="lg:col-span-2">
+                  <BarangSelector
+                    onSelect={(items) => {
+                      console.log('Selected items:', items)
+                      setSelectedBarang(items)
+                    }}
+                    fullWidth
+                  />
+                </FilterField>
+                <FilterField
+                  label="Jenis periode"
+                  htmlFor="penjualan-period-mode"
+                  className="lg:col-span-2"
+                >
+                  <Select
+                    value={String(periodMode)}
+                    onValueChange={(value) => changePeriodMode(value)}
+                  >
+                    <SelectTrigger id="penjualan-period-mode" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value="bulan">Periode bulanan</SelectItem>
+                        <SelectItem value="tanggal">Rentang tanggal</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </FilterField>
+                {periodMode === 'bulan' ? (
+                  <FilterField label="Bulan" htmlFor="penjualan-month" className="lg:col-span-2">
+                    <Select value={String(month)} onValueChange={(value) => applyMonth(value)}>
+                      <SelectTrigger id="penjualan-month" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {MONTH_OPTIONS.map((m) => (
+                            <SelectItem key={m.value} value={String(m.value)}>
+                              {m.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </FilterField>
+                ) : (
+                  <>
+                    <FilterField
+                      label="Tanggal mulai"
+                      htmlFor="penjualan-start"
+                      className="lg:col-span-2"
+                    >
+                      <Input
+                        id="penjualan-start"
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        aria-invalid={rangeError ? true : undefined}
+                      />
+                    </FilterField>
+                    <FilterField
+                      label="Tanggal akhir"
+                      htmlFor="penjualan-end"
+                      className="lg:col-span-2"
+                    >
+                      <Input
+                        id="penjualan-end"
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        aria-invalid={rangeError ? true : undefined}
+                      />
+                    </FilterField>
+                  </>
                 )}
-                <CTabPane visible={activeTab === 'salesman'}>
-                  <PenjualanSummarySalesman
-                    active={activeTab === 'salesman'}
-                    rangeError={rangeError}
-                    filters={summaryFilters}
-                  />
-                </CTabPane>
-              </CTabContent>
-            </CCardBody>
-          </CCard>
-        </CCol>
-      </CRow>
-    </>
+                <FilterField label="Search" htmlFor="penjualan-search" className="lg:col-span-12">
+                  <InputGroup>
+                    <InputGroupAddon>
+                      <Search aria-hidden="true" />
+                    </InputGroupAddon>
+                    <InputGroupInput
+                      id="penjualan-search"
+                      type="text"
+                      placeholder="Search by name or code"
+                      value={search}
+                      onChange={(e) => {
+                        setSearch(e.target.value)
+                        loadDataSales(
+                          1,
+                          perPage,
+                          e.target.value,
+                          selectedCabang,
+                          selectedSupplier,
+                          selectedBarang,
+                          startDate,
+                          endDate,
+                        ) // Ensure it loads page 1
+                      }}
+                    />
+                  </InputGroup>
+                </FilterField>
+              </div>
+              {rangeError && <div className="text-sm text-destructive">{rangeError}</div>}
+            </div>
+
+            {/* forceMount keeps each tab mounted (and its loaded data) like the old CTabPane did */}
+            <TabsContent value="detail" forceMount className="data-[state=inactive]:hidden">
+              <DataTable
+                dense
+                title="Sales List"
+                columns={column}
+                data={data}
+                progressPending={loading}
+                pagination
+                paginationServer
+                paginationTotalRows={totalRows}
+                onChangeRowsPerPage={handlePerRowsChange}
+                onChangePage={handlePageChange}
+                button
+              />
+            </TabsContent>
+            {canViewSubdist && (
+              <TabsContent value="subdist" forceMount className="data-[state=inactive]:hidden">
+                <PenjualanSummarySubdist
+                  active={activeTab === 'subdist'}
+                  rangeError={rangeError}
+                  filters={summaryFilters}
+                />
+              </TabsContent>
+            )}
+            <TabsContent value="salesman" forceMount className="data-[state=inactive]:hidden">
+              <PenjualanSummarySalesman
+                active={activeTab === 'salesman'}
+                rangeError={rangeError}
+                filters={summaryFilters}
+              />
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

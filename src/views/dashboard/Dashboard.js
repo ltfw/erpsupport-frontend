@@ -1,18 +1,30 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
-import { CChartBar, CChartPie } from '@coreui/react-chartjs'
+import { Chart } from 'chart.js'
+import { Settings } from 'lucide-react'
+import { BarChart, PieChart } from '../../components/charts/Chart'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Spinner } from '@/components/ui/spinner'
 import {
-  CButton,
-  CModal,
-  CModalBody,
-  CModalFooter,
-  CModalHeader,
-  CModalTitle,
-  CSpinner,
-} from '@coreui/react'
-import CIcon from '@coreui/icons-react'
-import { cilSettings } from '@coreui/icons'
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import AsyncSelect from 'react-select/async'
+import selectStyles from '@/lib/react-select-styles'
 import { useAuth } from '../../contexts/AuthContext'
 import './Dashboard.scss'
 
@@ -69,7 +81,7 @@ const monthOptions = () => {
   })
 }
 
-// Re-read CSS tokens when the CoreUI light/dark theme changes, so chart colors follow it
+// Re-read CSS tokens when the light/dark theme changes, so chart colors follow it
 const useThemeTokens = (ref) => {
   const [tokens, setTokens] = useState(null)
   useEffect(() => {
@@ -88,13 +100,19 @@ const useThemeTokens = (ref) => {
         grid: v('--dash-grid'),
         seqStart: v('--dash-seq-start'),
         seqEnd: v('--dash-seq-end'),
+        font: s.fontFamily || 'sans-serif',
+        onDark: '#fff',
+        onLight: v('--dash-text') || '#000',
       })
+      // Axis ticks and tooltips use the app typeface too
+      Chart.defaults.font.family = s.fontFamily || Chart.defaults.font.family
     }
     read()
     const observer = new MutationObserver(read)
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-coreui-theme'],
+      // useColorMode toggles .dark on <html>
+      attributeFilter: ['class'],
     })
     return () => observer.disconnect()
   }, [ref])
@@ -194,9 +212,9 @@ const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
       note="Total penjualan per bulan, dipisah menurut tipe jual"
       className="dash-panel--trend"
       action={
-        <button type="button" className="dash-link" onClick={() => setShowTable((v) => !v)}>
+        <Button variant="link" size="sm" onClick={() => setShowTable((v) => !v)}>
           {showTable ? 'Tampilkan grafik' : 'Tampilkan tabel'}
-        </button>
+        </Button>
       }
     >
       <div className="dash-legend">
@@ -240,7 +258,7 @@ const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
         </div>
       ) : (
         <div className="dash-chart">
-          <CChartBar data={data} options={options} />
+          <BarChart data={data} options={options} />
         </div>
       )}
     </Panel>
@@ -250,15 +268,15 @@ const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
 // Draws each slice's share inside the pie; slices under ~4% are left to the tooltip
 const pieSliceLabels = {
   id: 'dashPieSliceLabels',
-  afterDatasetsDraw(chart) {
+  afterDatasetsDraw(chart, _args, opts) {
     const meta = chart.getDatasetMeta(0)
     const values = chart.data.datasets[0]?.data || []
     const total = values.reduce((s, v) => s + (v > 0 ? v : 0), 0)
     if (!meta || total <= 0) return
     const { ctx } = chart
     ctx.save()
-    ctx.font = "700 14px 'Nunito Sans', sans-serif"
-    ctx.fillStyle = '#fff'
+    ctx.font = `700 14px ${opts.font}`
+    ctx.fillStyle = opts.color
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     meta.data.forEach((arc, i) => {
@@ -318,6 +336,7 @@ const SalesMix = ({ trend, month, tokens }) => {
     maintainAspectRatio: false,
     layout: { padding: 8 },
     plugins: {
+      dashPieSliceLabels: { color: tokens.onDark, font: tokens.font },
       legend: { display: false },
       tooltip: {
         callbacks: {
@@ -333,13 +352,13 @@ const SalesMix = ({ trend, month, tokens }) => {
       title="Tren penjualan per tipe jual"
       note={`Porsi Reguler dan E-Katalog, ${periodLabel}`}
       action={
-        <button
-          type="button"
-          className="dash-link"
+        <Button
+          variant="link"
+          size="sm"
           onClick={() => setRange((v) => (v === 'bulan' ? 'tahun' : 'bulan'))}
         >
           {range === 'bulan' ? 'Lihat s.d. bulan ini' : 'Lihat bulan ini saja'}
-        </button>
+        </Button>
       }
     >
       {total <= 0 ? (
@@ -347,7 +366,7 @@ const SalesMix = ({ trend, month, tokens }) => {
       ) : (
         <div className="dash-mix">
           <div className="dash-mix__chart">
-            <CChartPie data={data} options={options} plugins={[pieSliceLabels]} />
+            <PieChart data={data} options={options} plugins={[pieSliceLabels]} />
           </div>
           <ul className="dash-mix__legend">
             {slices.map((s) => (
@@ -370,8 +389,6 @@ const SalesMix = ({ trend, month, tokens }) => {
 
 // ---- Penjualan per cabang: ranked bars ----
 
-const CHART_FONT = "'Nunito Sans', sans-serif"
-
 const hexToRgb = (hex) => {
   const h = hex.replace('#', '')
   const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h
@@ -391,12 +408,12 @@ const shadeScale = (start, end, count) => {
 }
 
 // Dark text on light shades, white on dark ones
-const labelColorOn = (hex) => {
+const labelColorOn = (hex, onLight, onDark) => {
   const [r, g, b] = hexToRgb(hex).map((v) => {
     const c = v / 255
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
   })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#10242f' : '#fff'
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? onLight : onDark
 }
 
 // Shortens text with an ellipsis until it fits the given canvas width
@@ -426,12 +443,12 @@ const barEndLabels = {
     meta.data.forEach((bar, i) => {
       const { x, y, base } = bar.getProps(['x', 'y', 'base'], true)
       const value = rupiahShort(values[i])
-      ctx.font = `700 13px ${CHART_FONT}`
+      ctx.font = `700 13px ${opts.font}`
       const valueWidth = ctx.measureText(value).width
       let after = x + 8
       if (x - base > valueWidth + 20) {
         ctx.textAlign = 'right'
-        ctx.fillStyle = insideColors[i] || '#fff'
+        ctx.fillStyle = insideColors[i] || opts.onDark
         ctx.fillText(value, x - 10, y)
       } else {
         ctx.textAlign = 'left'
@@ -440,7 +457,7 @@ const barEndLabels = {
         after = x + 8 + valueWidth + 8
       }
       ctx.textAlign = 'left'
-      ctx.font = `600 13px ${CHART_FONT}`
+      ctx.font = `600 13px ${opts.font}`
       ctx.fillStyle = opts.muted
       if (afterLabels[i]) ctx.fillText(afterLabels[i], after, y)
 
@@ -448,7 +465,7 @@ const barEndLabels = {
       if (opts.labelsAbove) {
         const { height } = bar.getProps(['height'], true)
         const maxWidth = chart.chartArea.right - chart.chartArea.left
-        ctx.font = `600 13px ${CHART_FONT}`
+        ctx.font = `600 13px ${opts.font}`
         ctx.fillStyle = opts.strong
         ctx.textBaseline = 'bottom'
         ctx.fillText(fitText(ctx, chart.data.labels[i], maxWidth), base, y - height / 2 - 4)
@@ -492,7 +509,7 @@ const RankBars = ({
         data: rows.map((r) => r.value),
         backgroundColor: colors,
         // Read by barEndLabels; kept on the dataset so Chart.js doesn't treat them as indexable
-        labelColors: colors.map(labelColorOn),
+        labelColors: colors.map((c) => labelColorOn(c, tokens.onLight, tokens.onDark)),
         afterLabels: rows.map((r) => r.after || ''),
         borderRadius: 6,
         borderSkipped: 'start',
@@ -518,7 +535,13 @@ const RankBars = ({
           afterLabel: (ctx) => rows[ctx.dataIndex].detail || '',
         },
       },
-      dashBarEndLabels: { strong: tokens.strong, muted: tokens.text, labelsAbove },
+      dashBarEndLabels: {
+        strong: tokens.strong,
+        muted: tokens.text,
+        onDark: tokens.onDark,
+        font: tokens.font,
+        labelsAbove,
+      },
     },
     scales: {
       x: {
@@ -535,7 +558,7 @@ const RankBars = ({
         ticks: {
           display: !labelsAbove,
           color: tokens.strong,
-          font: { size: 13, family: CHART_FONT },
+          font: { size: 13, family: tokens.font },
           callback(value) {
             return truncate(this.getLabelForValue(value), labelMax)
           },
@@ -552,9 +575,9 @@ const RankBars = ({
         style={{ height: rows.length * (labelsAbove ? 64 : 46) + 36 }}
         aria-hidden="true"
       >
-        <CChartBar data={data} options={options} plugins={[barEndLabels]} />
+        <BarChart data={data} options={options} plugins={[barEndLabels]} />
       </div>
-      <table className="visually-hidden">
+      <table className="sr-only">
         <caption>{caption}</caption>
         <thead>
           <tr>
@@ -796,17 +819,14 @@ const TargetSettings = ({ visible, month, monthLabel, onClose, onSaved }) => {
   }
 
   return (
-    <CModal
-      visible={visible}
-      onClose={onClose}
-      size="lg"
-      alignment="center"
-      className="dash-target-modal"
-    >
-      <CModalHeader>
-        <CModalTitle>Target {monthLabel}</CModalTitle>
-      </CModalHeader>
-      <CModalBody>
+    <Dialog open={visible} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="dash-target-modal max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Target {monthLabel}</DialogTitle>
+          <DialogDescription className="sr-only">
+            Atur target sales dan collection per cabang.
+          </DialogDescription>
+        </DialogHeader>
         <p className="dash-target-form__hint">
           Isi target per cabang dalam rupiah. Kosongkan cabang yang tidak punya target. Target semua
           cabang adalah jumlah dari target per cabang.
@@ -838,10 +858,10 @@ const TargetSettings = ({ visible, month, monthLabel, onClose, onSaved }) => {
                     <td>{r.nama}</td>
                     {['sales', 'collection'].map((key) => (
                       <td key={key} className="num">
-                        <input
+                        <Input
                           type="text"
                           inputMode="numeric"
-                          className="form-control"
+                          className="h-8 text-right tabular-nums"
                           aria-label={`Target ${key} ${r.nama}`}
                           value={formatInput(r[key])}
                           onChange={(e) => update(r.kode, key, e.target.value)}
@@ -862,17 +882,17 @@ const TargetSettings = ({ visible, month, monthLabel, onClose, onSaved }) => {
             </table>
           </div>
         )}
-      </CModalBody>
-      <CModalFooter>
-        <CButton color="secondary" variant="ghost" onClick={onClose}>
-          Batal
-        </CButton>
-        <CButton color="primary" onClick={save} disabled={status !== 'idle' || rows.length === 0}>
-          {status === 'saving' && <CSpinner size="sm" className="me-2" />}
-          Simpan target
-        </CButton>
-      </CModalFooter>
-    </CModal>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Batal
+          </Button>
+          <Button onClick={save} disabled={status !== 'idle' || rows.length === 0}>
+            {status === 'saving' && <Spinner data-icon="inline-start" />}
+            Simpan target
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -897,15 +917,15 @@ const ProblemOutlets = ({ data, onEdit }) => {
       }
       action={
         data.canEdit && (
-          <button
-            type="button"
-            className="dash-icon-btn"
+          <Button
+            variant="outline"
+            size="icon"
             onClick={onEdit}
             aria-label="Atur outlet bermasalah"
             title="Atur outlet bermasalah"
           >
-            <CIcon icon={cilSettings} />
-          </button>
+            <Settings />
+          </Button>
         )
       }
     >
@@ -915,9 +935,9 @@ const ProblemOutlets = ({ data, onEdit }) => {
           {data.canEdit && (
             <>
               {' '}
-              <button type="button" className="dash-link" onClick={onEdit}>
+              <Button variant="link" size="sm" onClick={onEdit}>
                 Tambah outlet
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -988,24 +1008,6 @@ const ProblemOutlets = ({ data, onEdit }) => {
       )}
     </Panel>
   )
-}
-
-// react-select follows the CoreUI theme through its CSS variables
-const selectStyles = {
-  control: (base, state) => ({
-    ...base,
-    backgroundColor: 'var(--cui-body-bg)',
-    borderColor: state.isFocused ? 'var(--cui-primary)' : 'var(--cui-border-color)',
-    boxShadow: 'none',
-  }),
-  menu: (base) => ({ ...base, backgroundColor: 'var(--cui-body-bg)', zIndex: 5 }),
-  option: (base, state) => ({
-    ...base,
-    backgroundColor: state.isFocused ? 'var(--cui-tertiary-bg)' : 'transparent',
-    color: 'var(--cui-body-color)',
-  }),
-  singleValue: (base) => ({ ...base, color: 'var(--cui-body-color)' }),
-  input: (base) => ({ ...base, color: 'var(--cui-body-color)' }),
 }
 
 const emptyDraft = {
@@ -1193,18 +1195,14 @@ const ProblemOutletSettings = ({ visible, onClose, onSaved }) => {
     .reduce((s, f) => s + f.sisa, 0)
 
   return (
-    <CModal
-      visible={visible}
-      onClose={onClose}
-      size="lg"
-      alignment="center"
-      scrollable
-      className="dash-target-modal"
-    >
-      <CModalHeader>
-        <CModalTitle>Outlet bermasalah</CModalTitle>
-      </CModalHeader>
-      <CModalBody>
+    <Dialog open={visible} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="dash-target-modal max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Outlet bermasalah</DialogTitle>
+          <DialogDescription className="sr-only">
+            Atur daftar outlet dan faktur bermasalah.
+          </DialogDescription>
+        </DialogHeader>
         <p className="dash-target-form__hint">
           Cari customer, lalu centang faktur outstanding yang bermasalah. Daftar berlaku untuk semua
           periode sampai outletnya dihapus dari daftar.
@@ -1239,9 +1237,9 @@ const ProblemOutletSettings = ({ visible, onClose, onSaved }) => {
                   value={
                     draft.customer
                       ? {
-                        value: draft.customer.kodeLgn,
-                        label: `${draft.customer.namaLgn} (${draft.customer.kodeLgn})`,
-                      }
+                          value: draft.customer.kodeLgn,
+                          label: `${draft.customer.namaLgn} (${draft.customer.kodeLgn})`,
+                        }
                       : null
                   }
                   onChange={pickCustomer}
@@ -1278,13 +1276,13 @@ const ProblemOutletSettings = ({ visible, onClose, onSaved }) => {
                     <p className="dash-empty">Customer ini tidak punya faktur outstanding.</p>
                   ) : (
                     <>
-                      <label className="visually-hidden" htmlFor="dash-outlet-faktur-search">
+                      <label className="sr-only" htmlFor="dash-outlet-faktur-search">
                         Cari nomor faktur
                       </label>
-                      <input
+                      <Input
                         id="dash-outlet-faktur-search"
                         type="search"
-                        className="form-control dash-outlet-form__search"
+                        className="dash-outlet-form__search"
                         value={draft.search}
                         onChange={(e) => setDraft((d) => ({ ...d, search: e.target.value }))}
                         placeholder={`Cari nomor faktur (${count(draft.invoices.length)} faktur)…`}
@@ -1302,7 +1300,7 @@ const ProblemOutletSettings = ({ visible, onClose, onSaved }) => {
                                 <th scope="col" className="dash-check">
                                   <input
                                     type="checkbox"
-                                    className="form-check-input"
+                                    className="size-4 cursor-pointer accent-primary"
                                     checked={allSelected}
                                     onChange={toggleAll}
                                     aria-label={
@@ -1323,7 +1321,7 @@ const ProblemOutletSettings = ({ visible, onClose, onSaved }) => {
                                   <td className="dash-check">
                                     <input
                                       type="checkbox"
-                                      className="form-check-input"
+                                      className="size-4 cursor-pointer accent-primary"
                                       id={`faktur-${f.noFaktur}`}
                                       checked={draft.selected.includes(f.noFaktur)}
                                       onChange={() => toggle(f.noFaktur)}
@@ -1359,9 +1357,8 @@ const ProblemOutletSettings = ({ visible, onClose, onSaved }) => {
                   <label className="dash-outlet-form__label" htmlFor="dash-outlet-catatan">
                     Catatan (opsional)
                   </label>
-                  <textarea
+                  <Textarea
                     id="dash-outlet-catatan"
-                    className="form-control"
                     rows={2}
                     maxLength={500}
                     value={draft.catatan}
@@ -1373,17 +1370,16 @@ const ProblemOutletSettings = ({ visible, onClose, onSaved }) => {
                       {count(draft.selected.length)} faktur dipilih
                       {selectedSisa > 0 ? `, ${rupiahFull(selectedSisa)}` : ''}
                     </span>
-                    <CButton color="secondary" variant="ghost" onClick={() => setDraft(emptyDraft)}>
+                    <Button variant="ghost" onClick={() => setDraft(emptyDraft)}>
                       Batal
-                    </CButton>
-                    <CButton
-                      color="primary"
+                    </Button>
+                    <Button
                       variant="outline"
                       onClick={commitDraft}
                       disabled={invoiceStatus === 'loading' || draft.selected.length === 0}
                     >
                       Simpan ke daftar
-                    </CButton>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -1404,41 +1400,40 @@ const ProblemOutletSettings = ({ visible, onClose, onSaved }) => {
                         {r.catatan ? ` · ${r.catatan}` : ''}
                       </small>
                     </span>
-                    <CButton
-                      color="secondary"
+                    <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => editRow(r)}
                       aria-label={`Ubah ${r.namaLgn}`}
                     >
                       Ubah
-                    </CButton>
-                    <CButton
-                      color="danger"
+                    </Button>
+                    <Button
                       variant="ghost"
                       size="sm"
+                      className="text-destructive hover:text-destructive"
                       onClick={() => removeRow(r.kodeLgn)}
                       aria-label={`Hapus ${r.namaLgn}`}
                     >
                       Hapus
-                    </CButton>
+                    </Button>
                   </li>
                 ))}
               </ul>
             )}
           </>
         )}
-      </CModalBody>
-      <CModalFooter>
-        <CButton color="secondary" variant="ghost" onClick={onClose}>
-          Batal
-        </CButton>
-        <CButton color="primary" onClick={save} disabled={status !== 'idle'}>
-          {status === 'saving' && <CSpinner size="sm" className="me-2" />}
-          Simpan daftar
-        </CButton>
-      </CModalFooter>
-    </CModal>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Batal
+          </Button>
+          <Button onClick={save} disabled={status !== 'idle'}>
+            {status === 'saving' && <Spinner data-icon="inline-start" />}
+            Simpan daftar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -1513,7 +1508,7 @@ const Dashboard = () => {
     } catch (err) {
       setError(
         err.response?.data?.error ||
-        'Data dashboard tidak dapat dimuat. Periksa koneksi lalu coba lagi.',
+          'Data dashboard tidak dapat dimuat. Periksa koneksi lalu coba lagi.',
       )
     } finally {
       setLoading(false)
@@ -1547,10 +1542,10 @@ const Dashboard = () => {
   )
   const watchlist = data?.outletBermasalah?.outlets?.length
     ? {
-      outlets: watchedOutlets.length,
-      faktur: watchedOutlets.reduce((s, o) => s + o.fakturOutstanding, 0),
-      sisa: watchedOutlets.reduce((s, o) => s + o.sisa, 0),
-    }
+        outlets: watchedOutlets.length,
+        faktur: watchedOutlets.reduce((s, o) => s + o.fakturOutstanding, 0),
+        sisa: watchedOutlets.reduce((s, o) => s + o.sisa, 0),
+      }
     : null
 
   // Satoria and watched invoices move out of their aging bucket into their own rows, so each
@@ -1598,29 +1593,30 @@ const Dashboard = () => {
   })()
 
   return (
-    <div className="dash" ref={rootRef}>
+    <div data-slot="page" className="dash" ref={rootRef}>
       <div className="dash-top">
         <div>
           <h1 className="dash-title">Ringkasan bisnis</h1>
-          <p className="dash-subtitle">
-            {user?.FullName ? `Halo, ${user.FullName}. ` : ''}
-          </p>
+          <p className="dash-subtitle">{user?.FullName ? `Halo, ${user.FullName}. ` : ''}</p>
         </div>
         <div className="dash-filters">
-          <label className="dash-filter">
-            <span>Periode</span>
-            <select
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              className="form-select"
-            >
-              {months.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="dash-filter">
+            <span id="dash-periode-label">Periode</span>
+            <Select value={month} onValueChange={setMonth}>
+              <SelectTrigger className="w-full" aria-labelledby="dash-periode-label">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {months.map((m) => (
+                    <SelectItem key={m.value} value={m.value}>
+                      {m.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -1631,9 +1627,9 @@ const Dashboard = () => {
       {error && (
         <div className="dash-error" role="alert">
           <span>{error}</span>
-          <button type="button" className="dash-link" onClick={load}>
+          <Button variant="link" size="sm" onClick={load}>
             Coba lagi
-          </button>
+          </Button>
         </div>
       )}
 
@@ -1659,15 +1655,15 @@ const Dashboard = () => {
                   </p>
                 </div>
                 {target.canEdit && (
-                  <button
-                    type="button"
-                    className="dash-icon-btn"
+                  <Button
+                    variant="outline"
+                    size="icon"
                     onClick={() => setShowTargets(true)}
                     aria-label="Atur target bulanan"
                     title="Atur target bulanan"
                   >
-                    <CIcon icon={cilSettings} />
-                  </button>
+                    <Settings />
+                  </Button>
                 )}
               </header>
               <div className="dash-kpis">
@@ -1749,27 +1745,27 @@ const Dashboard = () => {
                     })),
                     ...(satoria
                       ? [
-                        {
-                          key: '__satoria',
-                          label: 'Piutang Satoria Group',
-                          value: satoria.total,
-                          after: shareOf(satoria.total, ar.total),
-                          detail: `${count(satoria.faktur)} faktur outstanding`,
-                          color: tokens.group,
-                        },
-                      ]
+                          {
+                            key: '__satoria',
+                            label: 'Piutang Satoria Group',
+                            value: satoria.total,
+                            after: shareOf(satoria.total, ar.total),
+                            detail: `${count(satoria.faktur)} faktur outstanding`,
+                            color: tokens.group,
+                          },
+                        ]
                       : []),
                     ...(watchlist
                       ? [
-                        {
-                          key: '__pantauan',
-                          label: 'Outlet dalam pantauan',
-                          value: watchlist.sisa,
-                          after: shareOf(watchlist.sisa, ar.total),
-                          detail: `${count(watchlist.outlets)} outlet, ${count(watchlist.faktur)} faktur outstanding`,
-                          color: tokens.series2,
-                        },
-                      ]
+                          {
+                            key: '__pantauan',
+                            label: 'Outlet dalam pantauan',
+                            value: watchlist.sisa,
+                            after: shareOf(watchlist.sisa, ar.total),
+                            detail: `${count(watchlist.outlets)} outlet, ${count(watchlist.faktur)} faktur outstanding`,
+                            color: tokens.series2,
+                          },
+                        ]
                       : []),
                   ]}
                   labelMax={28}

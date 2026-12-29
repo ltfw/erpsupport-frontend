@@ -1,31 +1,33 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import pdfMake from 'pdfmake/build/pdfmake'
 import 'pdfmake/build/vfs_fonts'
-import {
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CDropdown,
-  CDropdownItem,
-  CDropdownMenu,
-  CDropdownToggle,
-  CRow,
-  CFormSelect,
-  CNav,
-  CNavItem,
-  CNavLink,
-  CTabContent,
-  CTabPane,
-} from '@coreui/react'
+import { ChevronDown, FileSpreadsheet, FileText } from 'lucide-react'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import { DataTable } from 'src/components'
 import axios from 'axios'
-import CIcon from '@coreui/icons-react'
-import { cilPrint, cilSpreadsheet } from '@coreui/icons'
 import { getCurrentDateTimeFormatted } from '../../../utils/Date'
 import CabangSelector from '../../modals/CabangSelector'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { cn } from '@/lib/utils'
 import PNLSummary from './PNLSummary'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
@@ -537,123 +539,144 @@ const PNL = () => {
   }
 
   return (
-    <CRow>
-      <CCol xs>
-        <CCard className="mb-4">
-          <CCardHeader>
-            Laporan PNL (Profit & Loss)
-            {activeTab !== 'summary' && (
-              <CDropdown className="float-end">
-                <CDropdownToggle color="warning" size="sm">
-                  Export
-                </CDropdownToggle>
-                <CDropdownMenu>
-                  <CDropdownItem onClick={exportToExcel}>
-                    <CIcon icon={cilSpreadsheet} className="me-2" />
-                    Excel
-                  </CDropdownItem>
-                  <CDropdownItem onClick={exportToPDF}>
-                    <CIcon icon={cilPrint} className="me-2" />
-                    PDF
-                  </CDropdownItem>
-                </CDropdownMenu>
-              </CDropdown>
-            )}
-          </CCardHeader>
-          <CCardBody>
-            <CNav variant="tabs" className="mb-3">
-              <CNavItem>
-                <CNavLink active={activeTab === 'detail'} onClick={() => handleTabChange('detail')}>
-                  Detail
-                </CNavLink>
-              </CNavItem>
-              <CNavItem>
-                <CNavLink
-                  active={activeTab === 'summary'}
-                  onClick={() => handleTabChange('summary')}
-                >
-                  Summary
-                </CNavLink>
-              </CNavItem>
-              <CNavItem>
-                <CNavLink active={isDetailV2} onClick={() => handleTabChange('detailv2')}>
-                  Detail V2
-                </CNavLink>
-              </CNavItem>
-            </CNav>
-            <CTabContent>
-              <CTabPane visible={activeTab !== 'summary'}>
-                <div className="mb-3">
-                  <CRow>
-                    <CCol xs={12} sm={2}>
-                      <label className="form-label">Cabang</label>
-                      <div>
-                        <CabangSelector
-                          fullWidth
-                          onSelect={(items) => {
-                            setSelectedCabangs(items)
-                            setPage(1)
-                          }}
-                          selectedItems={selectedCabangs}
-                        />
-                      </div>
-                    </CCol>
-                    <CCol xs={12} sm={3}>
-                      <label className="form-label">Month</label>
-                      <CFormSelect value={currentMonth} onChange={handleMonthChange}>
-                        {generateMonthOptions().map((month) => (
-                          <option key={month.value} value={month.value}>
-                            {month.label}
-                          </option>
-                        ))}
-                      </CFormSelect>
-                    </CCol>
-                    <CCol xs={12} sm={3}>
-                      <label className="form-label">Year (Current)</label>
-                      <CFormSelect value={currentYear} onChange={handleCurrentYearChange}>
-                        {generateYearOptions().map((year) => (
-                          <option key={year} value={year}>
-                            {year}
-                          </option>
-                        ))}
-                      </CFormSelect>
-                    </CCol>
-                    <CCol xs={12} sm={3}>
-                      <label className="form-label">Year (Previous)</label>
-                      <CFormSelect value={previousYear} onChange={handlePreviousYearChange}>
-                        {generateYearOptions().map((year) => (
-                          <option key={year} value={year}>
-                            {year}
-                          </option>
-                        ))}
-                      </CFormSelect>
-                    </CCol>
-                  </CRow>
-                </div>
-
-                <DataTable
-                  dense
-                  title="PNL Report"
-                  columns={column}
-                  data={data}
-                  progressPending={loading}
-                  // API selalu mengirim semua baris; rincian V2 melebihi satu halaman
-                  pagination={!isDetailV2}
-                  paginationServer
-                  paginationTotalRows={totalRows}
-                  onChangeRowsPerPage={handlePerRowsChange}
-                  onChangePage={handlePageChange}
-                  button
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Laporan PNL (Profit & Loss)</CardTitle>
+          {activeTab !== 'summary' && (
+            <CardAction>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    Export
+                    <ChevronDown aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem onSelect={exportToExcel}>
+                      <FileSpreadsheet aria-hidden="true" className="text-success" />
+                      Excel
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={exportToPDF}>
+                      <FileText aria-hidden="true" />
+                      PDF
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </CardAction>
+          )}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <Tabs value={activeTab} onValueChange={handleTabChange}>
+            <TabsList>
+              <TabsTrigger value="detail">Detail</TabsTrigger>
+              <TabsTrigger value="summary">Summary</TabsTrigger>
+              <TabsTrigger value="detailv2">Detail V2</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          {/* Detail dan Detail V2 berbagi satu panel; kedua panel tetap ter-mount seperti CTabPane */}
+          <div className={cn('flex flex-col gap-6', activeTab === 'summary' && 'hidden')}>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+              <FilterField label="Cabang" className="lg:col-span-2">
+                <CabangSelector
+                  fullWidth
+                  onSelect={(items) => {
+                    setSelectedCabangs(items)
+                    setPage(1)
+                  }}
+                  selectedItems={selectedCabangs}
                 />
-              </CTabPane>
-              <CTabPane visible={activeTab === 'summary'}>
-                <PNLSummary />
-              </CTabPane>
-            </CTabContent>
-          </CCardBody>
-        </CCard>
-      </CCol>
-    </CRow>
+              </FilterField>
+              <FilterField label="Month" htmlFor="pnl-month" className="lg:col-span-3">
+                <Select
+                  value={String(currentMonth)}
+                  onValueChange={(value) => handleMonthChange({ target: { value } })}
+                >
+                  <SelectTrigger id="pnl-month" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {generateMonthOptions().map((month) => (
+                        <SelectItem key={month.value} value={String(month.value)}>
+                          {month.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+              <FilterField
+                label="Year (Current)"
+                htmlFor="pnl-current-year"
+                className="lg:col-span-3"
+              >
+                <Select
+                  value={String(currentYear)}
+                  onValueChange={(value) => handleCurrentYearChange({ target: { value } })}
+                >
+                  <SelectTrigger id="pnl-current-year" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {generateYearOptions().map((year) => (
+                        <SelectItem key={year} value={String(year)}>
+                          {year}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+              <FilterField
+                label="Year (Previous)"
+                htmlFor="pnl-previous-year"
+                className="lg:col-span-3"
+              >
+                <Select
+                  value={String(previousYear)}
+                  onValueChange={(value) => handlePreviousYearChange({ target: { value } })}
+                >
+                  <SelectTrigger id="pnl-previous-year" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {generateYearOptions().map((year) => (
+                        <SelectItem key={year} value={String(year)}>
+                          {year}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+            </div>
+
+            <DataTable
+              dense
+              title="PNL Report"
+              columns={column}
+              data={data}
+              progressPending={loading}
+              // API selalu mengirim semua baris; rincian V2 melebihi satu halaman
+              pagination={!isDetailV2}
+              paginationServer
+              paginationTotalRows={totalRows}
+              onChangeRowsPerPage={handlePerRowsChange}
+              onChangePage={handlePageChange}
+              button
+            />
+          </div>
+          <div className={cn('flex flex-col gap-6', activeTab !== 'summary' && 'hidden')}>
+            <PNLSummary />
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

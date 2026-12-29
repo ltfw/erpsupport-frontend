@@ -1,32 +1,38 @@
 import { useEffect, useState, useCallback } from 'react'
 import pdfMake from 'pdfmake/build/pdfmake'
 import 'pdfmake/build/vfs_fonts'
-import {
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CDropdown,
-  CDropdownItem,
-  CDropdownMenu,
-  CDropdownToggle,
-  CRow,
-  CFormSelect,
-} from '@coreui/react'
+import { ChevronDown, FileSpreadsheet, FileText, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import { DataTable } from 'src/components'
 import axios from 'axios'
-import CIcon from '@coreui/icons-react'
-import { cilPencil, cilPrint, cilSpreadsheet, cilTrash } from '@coreui/icons'
 import {
   formatDateToDDMMYYYY,
   getCurrentDateFormatted,
   getCurrentDateTimeFormatted,
 } from '../../../utils/Date'
 import CabangSelector from '../../modals/CabangSelector'
-import DatePicker from '../../base/datepicker/DatePicker'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
@@ -546,80 +552,107 @@ const DPL = () => {
   }
 
   return (
-    <CRow>
-      <CCol xs>
-        <CCard className="mb-4">
-          <CCardHeader>
-            Laporan DPL
-            <CDropdown className="float-end">
-              <CDropdownToggle color="warning" size="sm">
-                Export
-              </CDropdownToggle>
-              <CDropdownMenu>
-                <CDropdownItem onClick={exportToExcel}>
-                  <CIcon icon={cilSpreadsheet} className="me-2" />
-                  Excel
-                </CDropdownItem>
-                <CDropdownItem onClick={exportToPDF}>
-                  <CIcon icon={cilPrint} className="me-2" />
-                  Pdf
-                </CDropdownItem>
-              </CDropdownMenu>
-            </CDropdown>
-          </CCardHeader>
-          <CCardBody>
-            <div className="mb-3">
-              <CRow>
-                <CCol xs={12} sm={2} className="d-grid">
-                  <CabangSelector onSelect={setSelectedCabang} />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <CFormSelect
-                    value={discountFilter}
-                    onChange={handleDiscountFilterChange}
-                    options={[
-                      { label: 'Pilih Beban Diskon', value: '', disabled: true },
-                      { label: 'All', value: 'All' },
-                      { label: 'Diskon On', value: 'On' },
-                      { label: 'Diskon Off', value: 'Off' },
-                    ]}
-                  />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <DatePicker onChange={setStartDate} value={startDate} />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <DatePicker onChange={setEndDate} value={endDate} />
-                </CCol>
-              </CRow>
-            </div>
-            <div className="mb-3">
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search by name or code"
-                value={search}
-                onChange={handleSearchChange}
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Laporan DPL</CardTitle>
+          <CardAction>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  Export
+                  <ChevronDown aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onSelect={exportToExcel}>
+                    <FileSpreadsheet aria-hidden="true" className="text-success" />
+                    Excel
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={exportToPDF}>
+                    <FileText aria-hidden="true" />
+                    Pdf
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Cabang" className="lg:col-span-2">
+              <CabangSelector onSelect={setSelectedCabang} fullWidth />
+            </FilterField>
+            <FilterField
+              label="Beban Diskon"
+              htmlFor="dpl-detail-discount"
+              className="lg:col-span-2"
+            >
+              <Select
+                value={String(discountFilter)}
+                onValueChange={(value) => handleDiscountFilterChange({ target: { value } })}
+              >
+                <SelectTrigger id="dpl-detail-discount" className="w-full">
+                  <SelectValue placeholder="Pilih Beban Diskon" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="All">All</SelectItem>
+                    <SelectItem value="On">Diskon On</SelectItem>
+                    <SelectItem value="Off">Diskon Off</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField label="Tanggal awal" htmlFor="dpl-detail-start" className="lg:col-span-2">
+              <Input
+                id="dpl-detail-start"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
               />
-            </div>
+            </FilterField>
+            <FilterField label="Tanggal akhir" htmlFor="dpl-detail-end" className="lg:col-span-2">
+              <Input
+                id="dpl-detail-end"
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </FilterField>
+            <FilterField label="Cari" htmlFor="dpl-detail-search" className="lg:col-span-4">
+              <InputGroup>
+                <InputGroupAddon>
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="dpl-detail-search"
+                  type="search"
+                  placeholder="Search by name or code"
+                  value={search}
+                  onChange={handleSearchChange}
+                />
+              </InputGroup>
+            </FilterField>
+          </div>
 
-            <DataTable
-              dense
-              title="Daftar DPL"
-              columns={column}
-              data={data}
-              progressPending={loading}
-              pagination
-              paginationServer
-              paginationTotalRows={totalRows}
-              onChangeRowsPerPage={handlePerRowsChange}
-              onChangePage={handlePageChange}
-              button
-            />
-          </CCardBody>
-        </CCard>
-      </CCol>
-    </CRow>
+          <DataTable
+            dense
+            title="Daftar DPL"
+            columns={column}
+            data={data}
+            progressPending={loading}
+            pagination
+            paginationServer
+            paginationTotalRows={totalRows}
+            onChangeRowsPerPage={handlePerRowsChange}
+            onChangePage={handlePageChange}
+            button
+          />
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

@@ -1,22 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  CAlert,
-  CButton,
-  CSpinner,
-  CTable,
-  CTableBody,
-  CTableDataCell,
-  CTableHead,
-  CTableHeaderCell,
-  CTableRow,
-} from '@coreui/react'
-import CIcon from '@coreui/icons-react'
-import { cilSpreadsheet } from '@coreui/icons'
+import { AlertCircle, FileSpreadsheet } from 'lucide-react'
 import axios from 'axios'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import { formatRupiah } from '../../../utils/Number'
 import { formatDateToDDMMYYYY, getCurrentDateTimeFormatted } from '../../../utils/Date'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { Spinner } from '@/components/ui/spinner'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { cn } from '@/lib/utils'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
@@ -49,9 +50,9 @@ const formatPercent = (ratio) =>
       })}%`
 
 const rowColor = (row) => {
-  if (row.IsGrandTotal) return 'dark'
-  if (row.IsJenisTotal) return 'secondary'
-  if (row.IsCabangTotal) return 'light'
+  if (row.IsGrandTotal) return 'bg-muted hover:bg-muted'
+  if (row.IsJenisTotal) return 'bg-muted/70 hover:bg-muted/70'
+  if (row.IsCabangTotal) return 'bg-muted/40 hover:bg-muted/40'
   return undefined
 }
 
@@ -206,71 +207,91 @@ const PenjualanSummaryTable = ({
   const colSpan = groupColumns.length + VALUE_COLUMNS.length
 
   return (
-    <>
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <div className="text-body-secondary small">{renderNote?.(responseData)}</div>
-        <CButton
-          color="warning"
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-4">
+        <div className="text-xs text-muted-foreground">{renderNote?.(responseData)}</div>
+        <Button
+          variant="outline"
           size="sm"
           onClick={exportToExcel}
           disabled={loading || rows.length === 0}
         >
-          <CIcon icon={cilSpreadsheet} className="me-2" />
+          <FileSpreadsheet data-icon="inline-start" aria-hidden="true" className="text-success" />
           Excel
-        </CButton>
+        </Button>
       </div>
 
-      {error && <CAlert color="danger">{error}</CAlert>}
+      {error && (
+        <Alert variant="destructive">
+          <AlertCircle aria-hidden="true" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
-      <CTable bordered hover responsive small>
-        <CTableHead>
-          <CTableRow>
-            {groupColumns.map((c) => (
-              <CTableHeaderCell key={c.header}>{c.header}</CTableHeaderCell>
-            ))}
-            {VALUE_COLUMNS.map((c) => (
-              <CTableHeaderCell key={c.id} className="text-end">
-                {c.header}
-              </CTableHeaderCell>
-            ))}
-          </CTableRow>
-        </CTableHead>
-        <CTableBody>
-          {loading && (
-            <CTableRow>
-              <CTableDataCell colSpan={colSpan} className="text-center">
-                <CSpinner size="sm" className="me-2" />
-                Memuat data...
-              </CTableDataCell>
-            </CTableRow>
-          )}
-          {!loading && rows.length === 0 && (
-            <CTableRow>
-              <CTableDataCell colSpan={colSpan} className="text-center">
-                Tidak ada data
-              </CTableDataCell>
-            </CTableRow>
-          )}
-          {!loading &&
-            rows.map((row) => (
-              <CTableRow
-                key={rowKey(row)}
-                color={rowColor(row)}
-                className={isTotalRow(row) ? 'fw-bold' : undefined}
-              >
-                {groupColumns.map((c) => (
-                  <CTableDataCell key={c.header}>{c.value(row)}</CTableDataCell>
-                ))}
-                {VALUE_COLUMNS.map((c) => (
-                  <CTableDataCell key={c.id} className="text-end text-nowrap">
-                    {c.percent ? formatPercent(ratioOfHna(row, c.key)) : formatRupiah(row[c.key])}
-                  </CTableDataCell>
-                ))}
-              </CTableRow>
-            ))}
-        </CTableBody>
-      </CTable>
-    </>
+      <div className="overflow-hidden rounded-lg border">
+        <Table>
+          <TableHeader className="bg-muted/60">
+            <TableRow>
+              {groupColumns.map((c) => (
+                <TableHead
+                  key={c.header}
+                  className="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                >
+                  {c.header}
+                </TableHead>
+              ))}
+              {VALUE_COLUMNS.map((c) => (
+                <TableHead
+                  key={c.id}
+                  className="text-right text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                >
+                  {c.header}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading && (
+              <TableRow>
+                <TableCell colSpan={colSpan} className="h-24 text-center text-muted-foreground">
+                  <span className="inline-flex items-center gap-2">
+                    <Spinner />
+                    Memuat data...
+                  </span>
+                </TableCell>
+              </TableRow>
+            )}
+            {!loading && rows.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={colSpan}>
+                  <Empty className="border-0 p-6">
+                    <EmptyHeader>
+                      <EmptyTitle>Tidak ada data</EmptyTitle>
+                    </EmptyHeader>
+                  </Empty>
+                </TableCell>
+              </TableRow>
+            )}
+            {!loading &&
+              rows.map((row) => (
+                <TableRow
+                  key={rowKey(row)}
+                  className={cn(rowColor(row), isTotalRow(row) && 'font-bold')}
+                >
+                  {groupColumns.map((c) => (
+                    <TableCell key={c.header}>{c.value(row)}</TableCell>
+                  ))}
+                  {VALUE_COLUMNS.map((c) => (
+                    <TableCell key={c.id} className="text-right tabular-nums">
+                      {c.percent ? formatPercent(ratioOfHna(row, c.key)) : formatRupiah(row[c.key])}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
   )
 }
 

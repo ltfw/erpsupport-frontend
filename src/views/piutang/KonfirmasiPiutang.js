@@ -1,227 +1,260 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { FileText, Search } from 'lucide-react'
+import axios from 'axios'
+import CabangSelector from '../modals/CabangSelector'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import {
-  CButton,
-  CRow,
-  CCol,
-  CCard,
-  CCardHeader,
-  CCardBody,
-  CTable,
-  CTableHead,
-  CTableRow,
-  CTableHeaderCell,
-  CTableBody,
-  CTableDataCell,
-  CFormSelect,
-  CFormInput,
-} from '@coreui/react';
-import axios from 'axios';
-import CabangSelector from '../modals/CabangSelector';
-import CIcon from '@coreui/icons-react';
-import { cilDescription } from '@coreui/icons';
-import Pagination from '../../components/Pagination';
-import { formatRupiah } from '../../utils/Number';
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { cn } from '@/lib/utils'
+import Pagination from '../../components/Pagination'
+import { formatRupiah } from '../../utils/Number'
 
-const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL;
+const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
 const KonfirmasiPiutang = () => {
   // Persisted filter states
   const [search, setSearch] = useState(() => {
-    const saved = localStorage.getItem('konfirmasiPiutang_search');
-    return saved || '';
-  });
+    const saved = localStorage.getItem('konfirmasiPiutang_search')
+    return saved || ''
+  })
 
   const [page, setPage] = useState(() => {
-    const saved = localStorage.getItem('konfirmasiPiutang_page');
-    return saved ? parseInt(saved, 10) : 1;
-  });
+    const saved = localStorage.getItem('konfirmasiPiutang_page')
+    return saved ? parseInt(saved, 10) : 1
+  })
 
   const [perPage, setPerPage] = useState(() => {
-    const saved = localStorage.getItem('konfirmasiPiutang_perPage');
-    return saved ? parseInt(saved, 10) : 10;
-  });
+    const saved = localStorage.getItem('konfirmasiPiutang_perPage')
+    return saved ? parseInt(saved, 10) : 10
+  })
 
   const [selectedCabang, setSelectedCabang] = useState(() => {
-    const saved = localStorage.getItem('konfirmasiPiutang_cabang');
-    return saved ? JSON.parse(saved) : [];
-  });
+    const saved = localStorage.getItem('konfirmasiPiutang_cabang')
+    return saved ? JSON.parse(saved) : []
+  })
 
-  const [customerList, setCustomerList] = useState([]);
-  const [totalPages, setTotalPages] = useState(1);
+  const [customerList, setCustomerList] = useState([])
+  const [totalPages, setTotalPages] = useState(1)
 
-  const navigate = useNavigate();
+  const navigate = useNavigate()
 
   // Stable callback for cabang selection
   const handleCabangSelect = useCallback((items) => {
     setSelectedCabang((prev) => {
       if (JSON.stringify(prev) === JSON.stringify(items)) {
-        return prev; // prevent re-render loop
+        return prev // prevent re-render loop
       }
 
-      localStorage.setItem('konfirmasiPiutang_cabang', JSON.stringify(items));
-      localStorage.setItem('konfirmasiPiutang_page', '1');
-      setPage(1);
+      localStorage.setItem('konfirmasiPiutang_cabang', JSON.stringify(items))
+      localStorage.setItem('konfirmasiPiutang_page', '1')
+      setPage(1)
 
-      return items;
-    });
-  }, []);
+      return items
+    })
+  }, [])
 
   const handlePageChange = useCallback((newPage) => {
-    setPage(newPage);
-    localStorage.setItem('konfirmasiPiutang_page', newPage.toString());
-  }, []);
+    setPage(newPage)
+    localStorage.setItem('konfirmasiPiutang_page', newPage.toString())
+  }, [])
 
   const handleSearchChange = useCallback((e) => {
-    const value = e.target.value;
-    setSearch(value);
-    localStorage.setItem('konfirmasiPiutang_search', value);
-    setPage(1);
-    localStorage.setItem('konfirmasiPiutang_page', '1');
-  }, []);
+    const value = e.target.value
+    setSearch(value)
+    localStorage.setItem('konfirmasiPiutang_search', value)
+    setPage(1)
+    localStorage.setItem('konfirmasiPiutang_page', '1')
+  }, [])
 
   const handlePerPageChange = useCallback((e) => {
-    const newPerPage = parseInt(e.target.value, 10);
-    setPerPage(newPerPage);
-    localStorage.setItem('konfirmasiPiutang_perPage', newPerPage.toString());
-    setPage(1);
-    localStorage.setItem('konfirmasiPiutang_page', '1');
-  }, []);
+    const newPerPage = parseInt(e.target.value, 10)
+    setPerPage(newPerPage)
+    localStorage.setItem('konfirmasiPiutang_perPage', newPerPage.toString())
+    setPage(1)
+    localStorage.setItem('konfirmasiPiutang_page', '1')
+  }, [])
 
   // Fetch data whenever page, perPage, search, or selectedCabang changes
   // We use a ref to track previous values and avoid unnecessary fetches
   useEffect(() => {
-    let mounted = true;
+    let mounted = true
 
     const fetchData = async () => {
-      const params = new URLSearchParams();
-      params.append('page', page);
-      params.append('per_page', perPage);
-      if (search.trim()) params.append('search', search.trim());
+      const params = new URLSearchParams()
+      params.append('page', page)
+      params.append('per_page', perPage)
+      if (search.trim()) params.append('search', search.trim())
       if (selectedCabang.length > 0) {
         // Adjust this line based on your backend expectation
         // If backend expects cabang IDs as strings/numbers:
-        const cabangValues = selectedCabang.map(item =>
-          typeof item === 'object' ? item.id || item.value || item : item
-        );
-        params.append('cabang', cabangValues.join(','));
+        const cabangValues = selectedCabang.map((item) =>
+          typeof item === 'object' ? item.id || item.value || item : item,
+        )
+        params.append('cabang', cabangValues.join(','))
       }
 
       try {
         const response = await axios.get(
-          `${ENDPOINT_URL}piutang/konfirmasipiutang?${params.toString()}`
-        );
+          `${ENDPOINT_URL}piutang/konfirmasipiutang?${params.toString()}`,
+        )
 
         if (mounted) {
-          setCustomerList(response.data.data || []);
-          setTotalPages(response.data.pagination?.totalPages || 1);
+          setCustomerList(response.data.data || [])
+          setTotalPages(response.data.pagination?.totalPages || 1)
         }
       } catch (error) {
-        console.error('Error fetching data:', error);
+        console.error('Error fetching data:', error)
         if (mounted) {
-          setCustomerList([]);
-          setTotalPages(1);
+          setCustomerList([])
+          setTotalPages(1)
         }
       }
-    };
+    }
 
-    fetchData();
+    fetchData()
 
     return () => {
-      mounted = false;
-    };
-  }, [page, perPage, search, selectedCabang]); 
+      mounted = false
+    }
+  }, [page, perPage, search, selectedCabang])
 
   return (
-    <>
-      <CRow>
-        <CCol xs>
-          <CCard className="mb-4">
-            <CCardHeader>Data Customers</CCardHeader>
-            <CCardBody>
-              <CRow className="g-1 mb-3">
-                <CCol xs={12} sm={2} className="d-grid">
-                  <CabangSelector onSelect={handleCabangSelect} />
-                </CCol>
-              </CRow>
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Data Customers</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Cabang" className="lg:col-span-2">
+              <CabangSelector onSelect={handleCabangSelect} fullWidth />
+            </FilterField>
+            <FilterField
+              label="Tampilkan"
+              htmlFor="konfirmasi-piutang-per-page"
+              className="lg:col-span-2"
+            >
+              <Select
+                value={String(perPage)}
+                onValueChange={(value) => handlePerPageChange({ target: { value } })}
+              >
+                <SelectTrigger id="konfirmasi-piutang-per-page" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="10000">All</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField
+              label="Search Customer"
+              htmlFor="konfirmasi-piutang-search"
+              className="lg:col-span-8"
+            >
+              <InputGroup>
+                <InputGroupAddon>
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="konfirmasi-piutang-search"
+                  type="text"
+                  placeholder="Search Customer..."
+                  value={search}
+                  onChange={handleSearchChange}
+                />
+              </InputGroup>
+            </FilterField>
+          </div>
 
-              <CRow className="g-1 mb-3">
-                <CCol xs={1}>
-                  <CFormSelect value={perPage} onChange={handlePerPageChange}>
-                    <option value="10">10</option>
-                    <option value="20">20</option>
-                    <option value="50">50</option>
-                    <option value="10000">All</option>
-                  </CFormSelect>
-                </CCol>
-                <CCol xs={11}>
-                  <CFormInput
-                    type="text"
-                    placeholder="Search Customer..."
-                    value={search}
-                    onChange={handleSearchChange}
-                  />
-                </CCol>
-              </CRow>
-
-              <CTable hover striped bordered>
-                <CTableHead>
-                  <CTableRow>
-                    <CTableHeaderCell scope="col">No</CTableHeaderCell>
-                    <CTableHeaderCell scope="col">Nama Cabang</CTableHeaderCell>
-                    <CTableHeaderCell scope="col">Kode Customer</CTableHeaderCell>
-                    <CTableHeaderCell scope="col">Nama Customer</CTableHeaderCell>
-                    <CTableHeaderCell scope="col">Badan Usaha</CTableHeaderCell>
-                    <CTableHeaderCell scope="col">Salesman</CTableHeaderCell>
-                    <CTableHeaderCell scope="col">Nominal Piutang</CTableHeaderCell>
-                    <CTableHeaderCell scope="col">Action</CTableHeaderCell>
-                  </CTableRow>
-                </CTableHead>
-                <CTableBody>
-                  {customerList.map((item, idx) => (
-                    <CTableRow key={item.CustomerId}>
-                      <CTableDataCell>
-                        {idx + 1 + (page - 1) * perPage}
-                      </CTableDataCell>
-                      <CTableDataCell>{item.NamaDept}</CTableDataCell>
-                      <CTableDataCell>{item.KodeLgn}</CTableDataCell>
-                      <CTableDataCell>{item.NamaLgn}</CTableDataCell>
-                      <CTableDataCell>{item.BusinessEntityName}</CTableDataCell>
-                      <CTableDataCell>{item.NamaSales}</CTableDataCell>
-                      <CTableDataCell className="text-end">
-                        {formatRupiah(item.nominal)}
-                      </CTableDataCell>
-                      <CTableDataCell className="text-center">
-                        <CButton
-                          color="primary"
-                          size="sm"
-                          onClick={() =>
-                            navigate(`/piutang/konfirmasipiutang/${item.CustomerId}/print`)
-                          }
-                        >
-                          <CIcon icon={cilDescription} />
-                        </CButton>
-                      </CTableDataCell>
-                    </CTableRow>
+          <div className="overflow-hidden rounded-lg border">
+            <Table>
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  {[
+                    'No',
+                    'Nama Cabang',
+                    'Kode Customer',
+                    'Nama Customer',
+                    'Badan Usaha',
+                    'Salesman',
+                    'Nominal Piutang',
+                    'Action',
+                  ].map((label) => (
+                    <TableHead
+                      key={label}
+                      scope="col"
+                      className={cn(
+                        'text-xs font-semibold tracking-wide text-muted-foreground uppercase',
+                        label === 'Nominal Piutang' && 'text-right',
+                        label === 'Action' && 'text-center',
+                      )}
+                    >
+                      {label}
+                    </TableHead>
                   ))}
-                </CTableBody>
-              </CTable>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {customerList.map((item, idx) => (
+                  <TableRow key={item.CustomerId}>
+                    <TableCell className="tabular-nums">{idx + 1 + (page - 1) * perPage}</TableCell>
+                    <TableCell>{item.NamaDept}</TableCell>
+                    <TableCell>{item.KodeLgn}</TableCell>
+                    <TableCell>{item.NamaLgn}</TableCell>
+                    <TableCell>{item.BusinessEntityName}</TableCell>
+                    <TableCell>{item.NamaSales}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatRupiah(item.nominal)}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Button
+                        size="icon-sm"
+                        aria-label="Cetak konfirmasi piutang"
+                        onClick={() =>
+                          navigate(`/piutang/konfirmasipiutang/${item.CustomerId}/print`)
+                        }
+                      >
+                        <FileText aria-hidden="true" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
 
-              <div className="d-flex justify-content-between mt-3">
-                <div>
-                  <Pagination
-                    page={page}
-                    totalPages={totalPages}
-                    setPage={handlePageChange}
-                  />
-                </div>
-              </div>
-            </CCardBody>
-          </CCard>
-        </CCol>
-      </CRow>
-    </>
-  );
-};
+          <div className="flex justify-between">
+            <div>
+              <Pagination page={page} totalPages={totalPages} setPage={handlePageChange} />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
 
-export default KonfirmasiPiutang;
+export default KonfirmasiPiutang

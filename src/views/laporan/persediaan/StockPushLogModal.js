@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
-import { CBadge, CButton, CModal, CModalBody, CModalHeader, CModalTitle } from '@coreui/react'
+import { AlertCircle, RefreshCw } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import axios from 'axios'
 import { DataTable } from 'src/components'
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
-const STATUS_COLOR = { SUCCESS: 'success', FAILED: 'danger', SKIPPED: 'secondary' }
+const STATUS_VARIANT = { SUCCESS: 'success', FAILED: 'destructive', SKIPPED: 'secondary' }
 
 const formatDateTime = (value) => {
   if (!value) return '-'
@@ -16,27 +21,27 @@ const formatDateTime = (value) => {
 const formatDate = (value) => (value ? formatDateTime(value).split(' ')[0] : '-')
 
 const LogDetail = ({ data }) => (
-  <div className="p-3 small">
+  <div className="flex flex-col gap-2 text-sm">
     {data.Branches?.length > 0 && (
-      <div className="mb-2">
+      <div>
         <strong>Per cabang:</strong>{' '}
         {data.Branches.map((b) => `${b.distributor_code}: ${b.items} item`).join(', ')}
       </div>
     )}
     {data.HttpStatus && (
-      <div className="mb-2">
+      <div>
         <strong>HTTP status:</strong> {data.HttpStatus}
       </div>
     )}
     {data.Message && (
-      <div className="mb-2">
+      <div>
         <strong>Pesan:</strong> {data.Message}
       </div>
     )}
     {data.ResponseBody && (
       <div>
         <strong>Respon Stock API:</strong>
-        <pre className="mb-0 mt-1 p-2 bg-body-tertiary rounded" style={{ whiteSpace: 'pre-wrap' }}>
+        <pre className="mt-1 rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap">
           {data.ResponseBody}
         </pre>
       </div>
@@ -97,7 +102,9 @@ const StockPushLogModal = ({ visible, onClose }) => {
     },
     {
       name: 'Status',
-      cell: (row) => <CBadge color={STATUS_COLOR[row.Status] || 'secondary'}>{row.Status}</CBadge>,
+      cell: (row) => (
+        <Badge variant={STATUS_VARIANT[row.Status] || 'secondary'}>{row.Status}</Badge>
+      ),
       width: '100px',
     },
     {
@@ -109,46 +116,55 @@ const StockPushLogModal = ({ visible, onClose }) => {
   ]
 
   return (
-    <CModal visible={visible} onClose={onClose} size="xl" scrollable>
-      <CModalHeader>
-        <CModalTitle>Log Push Stok</CModalTitle>
-      </CModalHeader>
-      <CModalBody>
-        <div className="d-flex justify-content-between align-items-center mb-2">
-          <small className="text-body-secondary">
-            Push otomatis setiap hari jam 09:00 WIB (kecuali Minggu). Klik baris untuk melihat
-            detail.
-          </small>
-          <CButton
-            color="secondary"
-            variant="outline"
-            size="sm"
-            onClick={() => loadLogs(page, perPage)}
-          >
-            Refresh
-          </CButton>
+    <Dialog open={visible} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-5xl">
+        <DialogHeader>
+          <DialogTitle>Log Push Stok</DialogTitle>
+        </DialogHeader>
+        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-sm text-muted-foreground">
+              Push otomatis setiap hari jam 09:00 WIB (kecuali Minggu). Klik baris untuk melihat
+              detail.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => loadLogs(page, perPage)}>
+              <RefreshCw data-icon="inline-start" aria-hidden="true" />
+              Refresh
+            </Button>
+          </div>
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle aria-hidden="true" />
+              <AlertDescription>Gagal memuat log: {error}</AlertDescription>
+            </Alert>
+          )}
+          <DataTable
+            dense
+            columns={columns}
+            data={data}
+            progressPending={loading}
+            pagination
+            paginationServer
+            paginationTotalRows={totalRows}
+            onChangePage={setPage}
+            onChangeRowsPerPage={(newPerPage, newPage) => {
+              setPerPage(newPerPage)
+              setPage(newPage)
+            }}
+            expandableRows
+            expandableRowsComponent={LogDetail}
+            expandOnRowClicked
+            noDataComponent={
+              <Empty className="border-0 p-6">
+                <EmptyHeader>
+                  <EmptyTitle>Belum ada log push stok</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
+            }
+          />
         </div>
-        {error && <div className="alert alert-danger py-2">Gagal memuat log: {error}</div>}
-        <DataTable
-          dense
-          columns={columns}
-          data={data}
-          progressPending={loading}
-          pagination
-          paginationServer
-          paginationTotalRows={totalRows}
-          onChangePage={setPage}
-          onChangeRowsPerPage={(newPerPage, newPage) => {
-            setPerPage(newPerPage)
-            setPage(newPage)
-          }}
-          expandableRows
-          expandableRowsComponent={LogDetail}
-          expandOnRowClicked
-          noDataComponent={<div className="p-3">Belum ada log push stok</div>}
-        />
-      </CModalBody>
-    </CModal>
+      </DialogContent>
+    </Dialog>
   )
 }
 

@@ -1,41 +1,39 @@
 // Chart tokens: brand blue/orange from the SDL logo, stepped per theme and
 // validated for colour-blind separation and contrast on each surface.
 .dash {
-  --dash-series-1: #1a6fa3;
+  --dash-series-1: var(--primary);
   --dash-series-2: #e2671c;
-  --dash-critical: #d03b3b;
-  --dash-up: #0a7d3c;
-  --dash-surface: var(--cui-body-bg, #fff);
-  --dash-text: var(--cui-body-color);
-  --dash-text-secondary: var(--cui-secondary-color, #5b6e77);
-  --dash-line: var(--cui-border-color, #dbe3e7);
-  --dash-grid: rgba(21, 74, 99, 0.09);
-  --dash-track: rgba(21, 74, 99, 0.07);
+  // Neutrals and status colours come from the shadcn theme tokens (src/index.css)
+  --dash-critical: var(--destructive);
+  --dash-up: var(--success);
+  --dash-surface: var(--card);
+  --dash-text: var(--foreground);
+  --dash-text-secondary: var(--muted-foreground);
+  --dash-line: var(--border);
+  --dash-grid: var(--border);
+  --dash-track: var(--muted);
   // Sequential blues for ranked cabang (largest darkest)
   // Piutang Satoria Group row in the aging card
   --dash-group: #7b52b9;
   --dash-seq-start: #1b5784;
   --dash-seq-end: #7cc3e6;
-  --dash-pill-bg: #fff;
-  --dash-pill-shadow: 0 1px 2px rgba(21, 74, 99, 0.12), 0 1px 6px rgba(21, 74, 99, 0.08);
-  --dash-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  // Flat pill highlight: a hairline instead of a drop shadow
+  --dash-pill-bg: var(--card);
+  --dash-pill-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent);
+  --dash-ease: cubic-bezier(0.2, 0, 0, 1);
 
   padding-bottom: 2rem;
   color: var(--dash-text);
 }
 
-[data-coreui-theme='dark'] .dash {
+.dark .dash {
   --dash-series-1: #3a8fc4;
   --dash-series-2: #d9611b;
-  --dash-critical: #e46262;
-  --dash-up: #4cc27f;
-  --dash-grid: rgba(255, 255, 255, 0.08);
-  --dash-track: rgba(255, 255, 255, 0.07);
   --dash-group: #a585dc;
   --dash-seq-start: #5cb0e0;
   --dash-seq-end: #1f5a82;
   --dash-pill-bg: rgba(255, 255, 255, 0.14);
-  --dash-pill-shadow: none;
+  --dash-pill-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent);
 }
 
 .dash-top {
@@ -49,8 +47,8 @@
 
 .dash-title {
   margin: 0;
-  font-size: 1.75rem;
-  font-weight: 800;
+  font-size: 1.5rem;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
@@ -73,10 +71,6 @@
   font-size: 0.8125rem;
   font-weight: 700;
   color: var(--dash-text-secondary);
-
-  .form-select {
-    font-weight: 600;
-  }
 }
 
 .dash-pills {
@@ -169,8 +163,8 @@
   margin-bottom: 1rem;
   padding: 0.75rem 1rem;
   border-left: 3px solid var(--dash-critical);
-  border-radius: 6px;
-  background: rgba(208, 59, 59, 0.08);
+  border-radius: calc(var(--radius) - 2px);
+  background: color-mix(in srgb, var(--dash-critical) 8%, transparent);
 }
 
 .dash-loading,
@@ -194,7 +188,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 1.25rem;
   border: 1px solid var(--dash-line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--dash-surface);
   overflow: hidden;
 }
@@ -217,7 +211,7 @@
 .dash-kpi__value {
   margin: 0;
   font-size: clamp(1.5rem, 2.4vw, 2rem);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -256,47 +250,18 @@
   margin-bottom: 0.625rem;
 }
 
-.dash-icon-btn {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: 1px solid var(--dash-line);
-  border-radius: 8px;
-  background: var(--dash-surface);
-  color: var(--dash-text-secondary);
-  cursor: pointer;
-
-  &:hover {
-    color: var(--dash-text);
-    border-color: var(--dash-text-secondary);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--dash-series-1);
-    outline-offset: 2px;
-  }
-
-  .icon {
-    width: 1.125rem;
-    height: 1.125rem;
-  }
-}
-
 .dash-progress {
   display: block;
   height: 6px;
   margin-top: 0.5rem;
-  border-radius: 3px;
+  border-radius: calc(var(--radius) - 4px);
   background: var(--dash-track);
   overflow: hidden;
 
   span {
     display: block;
     height: 100%;
-    border-radius: 3px;
+    border-radius: calc(var(--radius) - 4px);
     background: var(--dash-series-1);
   }
 
@@ -308,16 +273,16 @@
 .dash-target-form__hint {
   margin: 0 0 1rem;
   font-size: 0.875rem;
-  color: var(--cui-secondary-color);
+  color: var(--muted-foreground);
 }
 
 // The modal is portalled to <body>, outside .dash, so it needs the tokens the table uses
 .dash-target-modal {
-  --dash-surface: var(--cui-body-bg, #fff);
-  --dash-line: var(--cui-border-color, #dbe3e7);
-  --dash-text-secondary: var(--cui-secondary-color, #5b6e77);
-  --dash-critical: #d03b3b;
-  --dash-up: #0a7d3c;
+  --dash-surface: var(--card);
+  --dash-line: var(--border);
+  --dash-text-secondary: var(--muted-foreground);
+  --dash-critical: var(--destructive);
+  --dash-up: var(--success);
 }
 
 // Five cabang fit without scrolling; only scroll sideways on narrow screens
@@ -341,7 +306,7 @@
   tfoot th,
   tfoot td {
     border-bottom: 0;
-    font-weight: 800;
+    font-weight: 700;
   }
 }
 
@@ -349,7 +314,7 @@
   margin-bottom: 1.25rem;
   padding: 1rem;
   border: 1px solid var(--dash-line);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 
 .dash-outlet-form__label {
@@ -443,7 +408,7 @@
   min-width: 0;
   padding: 1.25rem 1.5rem 1.5rem;
   border: 1px solid var(--dash-line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--dash-surface);
 }
 
@@ -461,36 +426,14 @@
 
 .dash-panel__title {
   margin: 0;
-  font-size: 1.0625rem;
-  font-weight: 800;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .dash-panel__note {
   margin: 0.125rem 0 0;
   font-size: 0.8125rem;
   color: var(--dash-text-secondary);
-}
-
-.dash-link {
-  flex-shrink: 0;
-  padding: 0.25rem 0;
-  border: 0;
-  background: none;
-  color: var(--dash-series-1);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 700;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--dash-series-1);
-    outline-offset: 2px;
-    border-radius: 2px;
-  }
 }
 
 .dash-legend {
@@ -510,7 +453,7 @@
 .dash-swatch {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: calc(var(--radius) - 4px);
 
   &--1 {
     background: var(--dash-series-1);
@@ -529,11 +472,6 @@
 .dash-bars {
   position: relative;
   min-height: 160px;
-
-  > div {
-    position: relative;
-    height: 100%;
-  }
 }
 
 .dash-mix {
@@ -546,16 +484,12 @@
   position: relative;
   flex: 0 0 220px;
   height: 220px;
-
-  > div {
-    position: relative;
-    height: 100%;
-  }
 }
 
 .dash-mix__legend {
   flex: 1;
   min-width: 0;
+  font-size: 0.875rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -567,6 +501,11 @@
     gap: 0.5rem;
     padding: 0.6rem 0;
     border-bottom: 1px solid var(--dash-line);
+  }
+
+  .dash-mix__label,
+  strong {
+    white-space: nowrap;
   }
 
   strong {
@@ -593,12 +532,6 @@
 .dash-chart {
   position: relative;
   height: 300px;
-
-  // CChart wraps the canvas in a div; it must fill the panel for maintainAspectRatio: false
-  > div {
-    position: relative;
-    height: 100%;
-  }
 }
 
 .dash-table-wrap {
@@ -680,7 +613,7 @@
   &:focus-visible {
     outline: 2px solid var(--dash-series-1);
     outline-offset: 2px;
-    border-radius: 4px;
+    border-radius: calc(var(--radius) - 2px);
   }
 }
 
@@ -698,7 +631,7 @@
   }
 
   small {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     color: var(--dash-text-secondary);
   }
 }
@@ -715,7 +648,7 @@
   }
 
   small {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     color: var(--dash-text-secondary);
   }
 }
@@ -738,7 +671,7 @@
 
 .dash-paid {
   font-weight: 700;
-  color: var(--dash-up, #0a7d3c);
+  color: var(--dash-up);
 }
 
 .dash-foot {

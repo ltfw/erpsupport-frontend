@@ -1,26 +1,36 @@
 import React, { useState, useEffect } from 'react'
-import {
-  CButton,
-  CModal,
-  CModalHeader,
-  CModalTitle,
-  CModalBody,
-  CFormInput,
-  CTable,
-  CTableHead,
-  CTableRow,
-  CTableHeaderCell,
-  CTableBody,
-  CTableDataCell,
-  CRow,
-  CCol,
-  CCard,
-  CCardHeader,
-  CCardBody,
-  CFormSelect,
-} from '@coreui/react'
 import axios from 'axios'
+import { Plus, Search } from 'lucide-react'
 import Pagination from '../../components/Pagination'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
@@ -146,13 +156,14 @@ const CabangAlkes = () => {
   }
 
   return (
-    <>
-      <CRow>
-        <CCol xs>
-          <CCard className="mb-4">
-            <CCardHeader>
-              <span>Cabang Alkes Mapping</span>
-              <CButton color="info" size='sm' onClick={() => {
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Cabang Alkes Mapping</CardTitle>
+          <CardAction>
+            <Button
+              size="sm"
+              onClick={() => {
                 setEditing(false)
                 setData({
                   id: null,
@@ -164,122 +175,201 @@ const CabangAlkes = () => {
                   NamaUpline: '',
                 })
                 setModal(true)
-              }} className="float-end">
-                
-                Add New</CButton>
-            </CCardHeader>
-            <CCardBody>
-              <CRow className="g-1 mb-3 justify-content-between">
-                <CCol xs="auto">
-                  <CFormSelect
-                    value={perPage}
-                    onChange={(e) => {
-                      const newPer = parseInt(e.target.value, 10)
-                      setPerPage(newPer)
-                      setPage(1)
-                      localStorage.setItem('cabangAlkes_perPage', newPer.toString())
-                      localStorage.setItem('cabangAlkes_page', '1')
-                    }}
-                  >
-                    <option value="10">10</option>
-                    <option value="20">20</option>
-                    <option value="50">50</option>
-                    <option value="10000">All</option>
-                  </CFormSelect>
-                </CCol>
-                <CCol xs="auto">
-                  <CFormInput
-                    type="text"
-                    placeholder="Search mapping..."
-                    value={search}
-                    onChange={(e) => {
-                      const v = e.target.value
-                      setSearch(v)
-                      setPage(1)
-                      localStorage.setItem('cabangAlkes_search', v)
-                    }}
-                  />
-                </CCol>
-              </CRow>
+              }}
+            >
+              <Plus data-icon="inline-start" aria-hidden="true" />
+              Add New
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField
+              label="Tampilkan"
+              htmlFor="cabang-alkes-per-page"
+              className="lg:col-span-2"
+            >
+              <Select
+                value={String(perPage)}
+                onValueChange={(value) => {
+                  const newPer = parseInt(value, 10)
+                  setPerPage(newPer)
+                  setPage(1)
+                  localStorage.setItem('cabangAlkes_perPage', newPer.toString())
+                  localStorage.setItem('cabangAlkes_page', '1')
+                }}
+              >
+                <SelectTrigger id="cabang-alkes-per-page" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="10000">All</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField
+              label="Cari mapping"
+              htmlFor="cabang-alkes-search"
+              className="lg:col-span-4 lg:col-start-9"
+            >
+              <InputGroup>
+                <InputGroupAddon>
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="cabang-alkes-search"
+                  type="text"
+                  placeholder="Search mapping..."
+                  value={search}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setSearch(v)
+                    setPage(1)
+                    localStorage.setItem('cabangAlkes_search', v)
+                  }}
+                />
+              </InputGroup>
+            </FilterField>
+          </div>
 
-              <CTable hover striped bordered>
-                <CTableHead>
-                  <CTableRow>
-                    <CTableHeaderCell>No</CTableHeaderCell>
-                    <CTableHeaderCell>Cabang Sumber</CTableHeaderCell>
-                    <CTableHeaderCell>Nama Cabang Sumber</CTableHeaderCell>
-                    <CTableHeaderCell>Cabang Target</CTableHeaderCell>
-                    <CTableHeaderCell>Nama Cabang Target</CTableHeaderCell>
-                    <CTableHeaderCell>Kode Upline</CTableHeaderCell>
-                    <CTableHeaderCell>Nama Upline</CTableHeaderCell>
-                    <CTableHeaderCell>Actions</CTableHeaderCell>
-                  </CTableRow>
-                </CTableHead>
-                <CTableBody>
-                  {list.map((item, idx) => (
-                    <CTableRow key={item.id}>
-                      <CTableDataCell>{idx + 1 + (page - 1) * perPage}</CTableDataCell>
-                      <CTableDataCell>{item.CabangSumber}</CTableDataCell>
-                      <CTableDataCell>{item.NamaCabangSumber}</CTableDataCell>
-                      <CTableDataCell>{item.CabangTarget}</CTableDataCell>
-                      <CTableDataCell>{item.NamaCabangTarget}</CTableDataCell>
-                      <CTableDataCell>{item.KodeUpline}</CTableDataCell>
-                      <CTableDataCell>{item.NamaUpline}</CTableDataCell>
-                      <CTableDataCell>
-                        <CButton color="warning" size="sm" onClick={() => handleEdit(item)} className="me-2">Edit</CButton>
-                        <CButton color="danger" size="sm" onClick={() => handleDelete(item.id)}>Delete</CButton>
-                      </CTableDataCell>
-                    </CTableRow>
-                  ))}
-                </CTableBody>
-              </CTable>
+          <div className="overflow-hidden rounded-lg border">
+            <Table>
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    No
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Cabang Sumber
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Nama Cabang Sumber
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Cabang Target
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Nama Cabang Target
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Kode Upline
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    Nama Upline
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold tracking-wide text-muted-foreground uppercase text-right">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {list.map((item, idx) => (
+                  <TableRow key={item.id}>
+                    <TableCell className="tabular-nums">{idx + 1 + (page - 1) * perPage}</TableCell>
+                    <TableCell>{item.CabangSumber}</TableCell>
+                    <TableCell>{item.NamaCabangSumber}</TableCell>
+                    <TableCell>{item.CabangTarget}</TableCell>
+                    <TableCell>{item.NamaCabangTarget}</TableCell>
+                    <TableCell>{item.KodeUpline}</TableCell>
+                    <TableCell>{item.NamaUpline}</TableCell>
+                    <TableCell>
+                      <div className="flex justify-end gap-2">
+                        <Button variant="outline" size="sm" onClick={() => handleEdit(item)}>
+                          Edit
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => handleDelete(item.id)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
 
-              <div className="d-flex justify-content-between mt-3">
-                <div>
-                  <Pagination page={page} totalPages={totalPages} setPage={handlePageChange} />
-                </div>
-              </div>
+          <Pagination page={page} totalPages={totalPages} setPage={handlePageChange} />
+        </CardContent>
+      </Card>
 
-            </CCardBody>
-          </CCard>
-        </CCol>
-      </CRow>
-
-      <CModal visible={modal} onClose={() => setModal(false)} size="lg">
-        <CModalHeader onClose={() => setModal(false)}>
-          <CModalTitle>{editing ? 'Edit Mapping' : 'Add New Mapping'}</CModalTitle>
-        </CModalHeader>
-        <CModalBody>
-          <CRow>
-            <CCol md={6} className="mb-3">
-              <CFormInput label="Cabang Sumber" placeholder="Enter Cabang Sumber" value={data.CabangSumber} onChange={(e) => setData({ ...data, CabangSumber: e.target.value })} />
-            </CCol>
-            <CCol md={6} className="mb-3">
-              <CFormInput label="Nama Cabang Sumber" placeholder="Enter Nama Cabang Sumber" value={data.NamaCabangSumber} onChange={(e) => setData({ ...data, NamaCabangSumber: e.target.value })} />
-            </CCol>
-          </CRow>
-          <CRow>
-            <CCol md={6} className="mb-3">
-              <CFormInput label="Cabang Target" placeholder="Enter Cabang Target" value={data.CabangTarget} onChange={(e) => setData({ ...data, CabangTarget: e.target.value })} />
-            </CCol>
-            <CCol md={6} className="mb-3">
-              <CFormInput label="Nama Cabang Target" placeholder="Enter Nama Cabang Target" value={data.NamaCabangTarget} onChange={(e) => setData({ ...data, NamaCabangTarget: e.target.value })} />
-            </CCol>
-          </CRow>
-          <CRow>
-            <CCol md={6} className="mb-3">
-              <CFormInput label="Kode Upline" placeholder="Enter Kode Upline (optional)" value={data.KodeUpline} onChange={(e) => setData({ ...data, KodeUpline: e.target.value })} />
-            </CCol>
-            <CCol md={6} className="mb-3">
-              <CFormInput label="Nama Upline" placeholder="Enter Nama Upline (optional)" value={data.NamaUpline} onChange={(e) => setData({ ...data, NamaUpline: e.target.value })} />
-            </CCol>
-          </CRow>
-        </CModalBody>
-        <CModalHeader>
-          <CButton color="primary" onClick={editing ? handleUpdate : handleCreate}>{editing ? 'Update' : 'Create'}</CButton>
-        </CModalHeader>
-      </CModal>
-    </>
+      <Dialog open={modal} onOpenChange={(o) => !o && setModal(false)}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{editing ? 'Edit Mapping' : 'Add New Mapping'}</DialogTitle>
+          </DialogHeader>
+          <FieldGroup className="grid gap-4 md:grid-cols-2">
+            <Field>
+              <FieldLabel htmlFor="cabang-alkes-CabangSumber">Cabang Sumber</FieldLabel>
+              <Input
+                id="cabang-alkes-CabangSumber"
+                placeholder="Enter Cabang Sumber"
+                value={data.CabangSumber}
+                onChange={(e) => setData({ ...data, CabangSumber: e.target.value })}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="cabang-alkes-NamaCabangSumber">Nama Cabang Sumber</FieldLabel>
+              <Input
+                id="cabang-alkes-NamaCabangSumber"
+                placeholder="Enter Nama Cabang Sumber"
+                value={data.NamaCabangSumber}
+                onChange={(e) => setData({ ...data, NamaCabangSumber: e.target.value })}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="cabang-alkes-CabangTarget">Cabang Target</FieldLabel>
+              <Input
+                id="cabang-alkes-CabangTarget"
+                placeholder="Enter Cabang Target"
+                value={data.CabangTarget}
+                onChange={(e) => setData({ ...data, CabangTarget: e.target.value })}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="cabang-alkes-NamaCabangTarget">Nama Cabang Target</FieldLabel>
+              <Input
+                id="cabang-alkes-NamaCabangTarget"
+                placeholder="Enter Nama Cabang Target"
+                value={data.NamaCabangTarget}
+                onChange={(e) => setData({ ...data, NamaCabangTarget: e.target.value })}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="cabang-alkes-KodeUpline">Kode Upline</FieldLabel>
+              <Input
+                id="cabang-alkes-KodeUpline"
+                placeholder="Enter Kode Upline (optional)"
+                value={data.KodeUpline}
+                onChange={(e) => setData({ ...data, KodeUpline: e.target.value })}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="cabang-alkes-NamaUpline">Nama Upline</FieldLabel>
+              <Input
+                id="cabang-alkes-NamaUpline"
+                placeholder="Enter Nama Upline (optional)"
+                value={data.NamaUpline}
+                onChange={(e) => setData({ ...data, NamaUpline: e.target.value })}
+              />
+            </Field>
+          </FieldGroup>
+          <DialogFooter>
+            <Button onClick={editing ? handleUpdate : handleCreate}>
+              {editing ? 'Update' : 'Create'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   )
 }
 

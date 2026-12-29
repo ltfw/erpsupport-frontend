@@ -1,32 +1,30 @@
 import { useEffect, useState, useCallback } from 'react'
 import pdfMake from 'pdfmake/build/pdfmake'
 import 'pdfmake/build/vfs_fonts'
-import {
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CDropdown,
-  CDropdownItem,
-  CDropdownMenu,
-  CDropdownToggle,
-  CRow,
-  CFormSelect,
-} from '@coreui/react'
+import { ChevronDown, FileSpreadsheet, FileText, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import { DataTable } from 'src/components'
 import axios from 'axios'
-import CIcon from '@coreui/icons-react'
-import { cilPencil, cilPrint, cilSpreadsheet, cilTrash } from '@coreui/icons'
 import {
   formatDateToDDMMYYYY,
   getCurrentDateFormatted,
   getCurrentDateTimeFormatted,
 } from '../../../utils/Date'
 import CabangSelector from '../../modals/CabangSelector'
-import DatePicker from '../../base/datepicker/DatePicker'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
@@ -66,9 +64,21 @@ const DPL = () => {
     { name: 'KodeItem', selector: (row) => row.KodeItem, sortable: true, wrap: true },
     { name: 'NamaItem', selector: (row) => row.NamaItem, sortable: true, wrap: true },
     { name: 'HNA', selector: (row) => formatThousand(row.hna), sortable: true },
-    { name: 'Disc Principle', selector: (row) => formatThousand(row.discountprincipal), sortable: true },
-    { name: 'Disc Distributor', selector: (row) => formatThousand(row.discountdistributor), sortable: true },
-    { name: 'Support Disc', selector: (row) => formatThousand(row.supportdiscount), sortable: true },
+    {
+      name: 'Disc Principle',
+      selector: (row) => formatThousand(row.discountprincipal),
+      sortable: true,
+    },
+    {
+      name: 'Disc Distributor',
+      selector: (row) => formatThousand(row.discountdistributor),
+      sortable: true,
+    },
+    {
+      name: 'Support Disc',
+      selector: (row) => formatThousand(row.supportdiscount),
+      sortable: true,
+    },
   ]
 
   // ---- API call ----
@@ -94,7 +104,7 @@ const DPL = () => {
       return {
         data: response.data.data,
         customerData: response.data.customerData,
-        total: response.data.pagination.total
+        total: response.data.pagination.total,
       }
     },
     [],
@@ -284,10 +294,10 @@ const DPL = () => {
       saveAs(
         new Blob([buffer]),
         'Laporan DPL ' +
-        formatDateToDDMMYYYY(startDate) +
-        ' s.d ' +
-        formatDateToDDMMYYYY(endDate) +
-        '.xlsx',
+          formatDateToDDMMYYYY(startDate) +
+          ' s.d ' +
+          formatDateToDDMMYYYY(endDate) +
+          '.xlsx',
       )
     } catch (error) {
       alert('Gagal mengunduh data!')
@@ -323,9 +333,27 @@ const DPL = () => {
         { text: 'KodeItem', bold: true, fillColor: '#f2f2f2', margin: [0, 5, 0, 5] },
         { text: 'NamaItem', bold: true, fillColor: '#f2f2f2', margin: [0, 5, 0, 5] },
         { text: 'HNA', bold: true, fillColor: '#f2f2f2', alignment: 'right', margin: [0, 5, 0, 5] },
-        { text: 'Disc Principle', bold: true, fillColor: '#f2f2f2', alignment: 'right', margin: [0, 5, 0, 5] },
-        { text: 'Disc Distributor', bold: true, fillColor: '#f2f2f2', alignment: 'right', margin: [0, 5, 0, 5] },
-        { text: 'Support Disc', bold: true, fillColor: '#f2f2f2', alignment: 'right', margin: [0, 5, 0, 5] },
+        {
+          text: 'Disc Principle',
+          bold: true,
+          fillColor: '#f2f2f2',
+          alignment: 'right',
+          margin: [0, 5, 0, 5],
+        },
+        {
+          text: 'Disc Distributor',
+          bold: true,
+          fillColor: '#f2f2f2',
+          alignment: 'right',
+          margin: [0, 5, 0, 5],
+        },
+        {
+          text: 'Support Disc',
+          bold: true,
+          fillColor: '#f2f2f2',
+          alignment: 'right',
+          margin: [0, 5, 0, 5],
+        },
       ]
 
       // Prepare table body
@@ -354,7 +382,11 @@ const DPL = () => {
           { text: row.NamaItem ?? '', margin: [0, 5, 0, 5] },
           { text: formatThousand(row.hna), alignment: 'right', margin: [0, 5, 0, 5] },
           { text: formatThousand(row.discountprincipal), alignment: 'right', margin: [0, 5, 0, 5] },
-          { text: formatThousand(row.discountdistributor), alignment: 'right', margin: [0, 5, 0, 5] },
+          {
+            text: formatThousand(row.discountdistributor),
+            alignment: 'right',
+            margin: [0, 5, 0, 5],
+          },
           { text: formatThousand(row.supportdiscount), alignment: 'right', margin: [0, 5, 0, 5] },
         ]),
       ]
@@ -447,10 +479,10 @@ const DPL = () => {
         .createPdf(docDefinition)
         .download(
           'Laporan DPL ' +
-          formatDateToDDMMYYYY(startDate) +
-          ' s.d ' +
-          formatDateToDDMMYYYY(endDate) +
-          '.pdf',
+            formatDateToDDMMYYYY(startDate) +
+            ' s.d ' +
+            formatDateToDDMMYYYY(endDate) +
+            '.pdf',
         )
     } catch (error) {
       alert('Gagal mengunduh PDF!')
@@ -461,68 +493,86 @@ const DPL = () => {
   }
 
   return (
-    <CRow>
-      <CCol xs>
-        <CCard className="mb-4">
-          <CCardHeader>
-            Laporan DPL
-            <CDropdown className="float-end">
-              <CDropdownToggle color="warning" size="sm">
-                Export
-              </CDropdownToggle>
-              <CDropdownMenu>
-                <CDropdownItem onClick={exportToExcel}>
-                  <CIcon icon={cilSpreadsheet} className="me-2" />
-                  Excel
-                </CDropdownItem>
-                <CDropdownItem onClick={exportToPDF}>
-                  <CIcon icon={cilPrint} className="me-2" />
-                  Pdf
-                </CDropdownItem>
-              </CDropdownMenu>
-            </CDropdown>
-          </CCardHeader>
-          <CCardBody>
-            <div className="mb-3">
-              <CRow>
-                <CCol xs={12} sm={2} className="d-grid">
-                  <CabangSelector onSelect={setSelectedCabang} />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <DatePicker onChange={setStartDate} value={startDate} />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <DatePicker onChange={setEndDate} value={endDate} />
-                </CCol>
-              </CRow>
-            </div>
-            <div className="mb-3">
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search by name or code"
-                value={search}
-                onChange={handleSearchChange}
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Laporan DPL</CardTitle>
+          <CardAction>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  Export
+                  <ChevronDown aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onSelect={exportToExcel}>
+                    <FileSpreadsheet aria-hidden="true" className="text-success" />
+                    Excel
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={exportToPDF}>
+                    <FileText aria-hidden="true" />
+                    Pdf
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Cabang" className="lg:col-span-2">
+              <CabangSelector onSelect={setSelectedCabang} fullWidth />
+            </FilterField>
+            <FilterField label="Tanggal awal" htmlFor="dpl-start" className="lg:col-span-2">
+              <Input
+                id="dpl-start"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
               />
-            </div>
+            </FilterField>
+            <FilterField label="Tanggal akhir" htmlFor="dpl-end" className="lg:col-span-2">
+              <Input
+                id="dpl-end"
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </FilterField>
+            <FilterField label="Cari" htmlFor="dpl-search" className="lg:col-span-6">
+              <InputGroup>
+                <InputGroupAddon>
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="dpl-search"
+                  type="search"
+                  placeholder="Search by name or code"
+                  value={search}
+                  onChange={handleSearchChange}
+                />
+              </InputGroup>
+            </FilterField>
+          </div>
 
-            <DataTable
-              dense
-              title="Daftar DPL"
-              columns={column}
-              data={data}
-              progressPending={loading}
-              pagination
-              paginationServer
-              paginationTotalRows={totalRows}
-              onChangeRowsPerPage={handlePerRowsChange}
-              onChangePage={handlePageChange}
-              button
-            />
-          </CCardBody>
-        </CCard>
-      </CCol>
-    </CRow>
+          <DataTable
+            dense
+            title="Daftar DPL"
+            columns={column}
+            data={data}
+            progressPending={loading}
+            pagination
+            paginationServer
+            paginationTotalRows={totalRows}
+            onChangeRowsPerPage={handlePerRowsChange}
+            onChangePage={handlePageChange}
+            button
+          />
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

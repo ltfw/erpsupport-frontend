@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 import autoprefixer from 'autoprefixer';
 
@@ -13,7 +14,6 @@ export default defineConfig(() => {
         output: {
           manualChunks: {
             vendor: ['react', 'react-dom'],
-            coreui: ['@coreui/react'],
           },
         },
       },
@@ -24,7 +24,7 @@ export default defineConfig(() => {
       },
       preprocessorOptions: {
         scss: {
-          // Silence deprecation warnings coming from node_modules (e.g. @coreui/coreui)
+          // Silence Sass deprecation warnings coming from node_modules
           quietDeps: true,
         },
       },
@@ -42,9 +42,11 @@ export default defineConfig(() => {
         },
       },
     },
-    plugins: [react()],
+    plugins: [react(), tailwindcss()],
     resolve: {
       alias: [
+        // shadcn/ui imports use @/ (components/ui, lib/utils)
+        { find: /^@\//, replacement: `${path.resolve(__dirname, 'src')}/` },
         {
           find: 'src/',
           replacement: `${path.resolve(__dirname, 'src')}/`,

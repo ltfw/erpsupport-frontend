@@ -1,21 +1,23 @@
 import { useEffect, useState, useCallback } from 'react'
-import {
-  CButton,
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CFormInput,
-  CFormSelect,
-  CInputGroup,
-  CInputGroupText,
-  CRow,
-} from '@coreui/react'
+import { FileSpreadsheet, Search } from 'lucide-react'
 import axios from 'axios'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import { DataTable } from 'src/components'
 import CabangSelector from '../modals/CabangSelector'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
@@ -64,9 +66,19 @@ const UmurPiutang = () => {
     { name: 'No Faktur', selector: (row) => row.NoFaktur, sortable: true, wrap: true },
     { name: 'Tgl Faktur', selector: (row) => row.TglFaktur, sortable: true, wrap: true },
     { name: 'Tgl Jtp Asli', selector: (row) => row.TglJtpFakturAsli, sortable: true, wrap: true },
-    { name: 'Tgl Jtp Internal', selector: (row) => row.TglJtpFakturInternal, sortable: true, wrap: true },
+    {
+      name: 'Tgl Jtp Internal',
+      selector: (row) => row.TglJtpFakturInternal,
+      sortable: true,
+      wrap: true,
+    },
     { name: 'Aging AR Asli', selector: (row) => row.AgingARAsli, sortable: true, wrap: true },
-    { name: 'Aging AR Internal', selector: (row) => row.AgingARInternal, sortable: true, wrap: true },
+    {
+      name: 'Aging AR Internal',
+      selector: (row) => row.AgingARInternal,
+      sortable: true,
+      wrap: true,
+    },
     { name: 'Total Faktur', selector: (row) => row.TotalFaktur, sortable: true, wrap: true },
     { name: 'Total Bayar', selector: (row) => row.TotalBayar, sortable: true, wrap: true },
     { name: 'Outstanding AR', selector: (row) => row.OutstandingAR, sortable: true },
@@ -224,62 +236,99 @@ const UmurPiutang = () => {
   }, [])
 
   return (
-    <CRow>
-      <CCol xs>
-        <CCard className="mb-4">
-          <CCardHeader className="d-flex justify-content-between align-items-center">
-            <span>Umur Piutang</span>
-            <CButton color="success" size="sm" onClick={exportToExcel}>
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Umur Piutang</CardTitle>
+          <CardAction>
+            <Button variant="outline" size="sm" onClick={exportToExcel}>
+              <FileSpreadsheet
+                data-icon="inline-start"
+                aria-hidden="true"
+                className="text-success"
+              />
               Export Excel
-            </CButton>
-          </CCardHeader>
-          <CCardBody>
-            <div className="mb-3">
-              <CRow>
-                <CCol xs={12} sm={2} className="d-grid">
-                  <CabangSelector onSelect={handleCabangSelect} />
-                </CCol>
-                <CCol xs={12} sm={2}>
-                  <CFormSelect value={perPage} onChange={(e) => handlePerRowsChange(parseInt(e.target.value, 10), 1)}>
-                    <option value="10">10</option>
-                    <option value="20">20</option>
-                    <option value="50">50</option>
-                    <option value="10000">All</option>
-                  </CFormSelect>
-                </CCol>
-                <CCol xs={12} sm={3}>
-                  <CInputGroup>
-                    <CInputGroupText>Tgl Jatuh Tempo</CInputGroupText>
-                    <CFormInput type="date" value={endDate} onChange={handleEndDateChange} />
-                  </CInputGroup>
-                </CCol>
-                <CCol xs={12} sm={5}>
-                  <CFormInput
-                    type="text"
-                    placeholder="Search Customer..."
-                    value={search}
-                    onChange={handleSearchChange}
-                  />
-                </CCol>
-              </CRow>
-            </div>
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Cabang" className="lg:col-span-2">
+              <CabangSelector
+                onSelect={handleCabangSelect}
+                selectedItems={selectedCabang}
+                fullWidth
+              />
+            </FilterField>
+            <FilterField
+              label="Tampilkan"
+              htmlFor="umur-piutang-per-page"
+              className="lg:col-span-2"
+            >
+              <Select
+                value={String(perPage)}
+                onValueChange={(value) => handlePerRowsChange(parseInt(value, 10), 1)}
+              >
+                <SelectTrigger id="umur-piutang-per-page" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="10">10 baris</SelectItem>
+                    <SelectItem value="20">20 baris</SelectItem>
+                    <SelectItem value="50">50 baris</SelectItem>
+                    <SelectItem value="10000">Semua</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField
+              label="Tgl jatuh tempo s.d."
+              htmlFor="umur-piutang-end"
+              className="lg:col-span-3"
+            >
+              <Input
+                id="umur-piutang-end"
+                type="date"
+                value={endDate}
+                onChange={handleEndDateChange}
+              />
+            </FilterField>
+            <FilterField
+              label="Cari customer"
+              htmlFor="umur-piutang-search"
+              className="lg:col-span-5"
+            >
+              <InputGroup>
+                <InputGroupAddon>
+                  <Search aria-hidden="true" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  id="umur-piutang-search"
+                  type="search"
+                  placeholder="Nama atau kode customer…"
+                  value={search}
+                  onChange={handleSearchChange}
+                />
+              </InputGroup>
+            </FilterField>
+          </div>
 
-            <DataTable
-              dense
-              title="Daftar Umur Piutang"
-              columns={columns}
-              data={data}
-              progressPending={loading}
-              pagination
-              paginationServer
-              paginationTotalRows={totalRows}
-              onChangeRowsPerPage={handlePerRowsChange}
-              onChangePage={handlePageChange}
-            />
-          </CCardBody>
-        </CCard>
-      </CCol>
-    </CRow>
+          <DataTable
+            dense
+            title="Daftar Umur Piutang"
+            columns={columns}
+            data={data}
+            progressPending={loading}
+            pagination
+            paginationServer
+            paginationTotalRows={totalRows}
+            onChangeRowsPerPage={handlePerRowsChange}
+            onChangePage={handlePageChange}
+          />
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

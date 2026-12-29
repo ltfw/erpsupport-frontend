@@ -1,26 +1,31 @@
 import { useEffect, useState, useCallback } from 'react'
 import pdfMake from 'pdfmake/build/pdfmake'
 import 'pdfmake/build/vfs_fonts'
-import {
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CDropdown,
-  CDropdownItem,
-  CDropdownMenu,
-  CDropdownToggle,
-  CRow,
-  CFormSelect,
-} from '@coreui/react'
+import { ChevronDown, FileSpreadsheet, FileText } from 'lucide-react'
 import ExcelJS from 'exceljs'
 import { saveAs } from 'file-saver'
 import { DataTable } from 'src/components'
 import axios from 'axios'
-import CIcon from '@coreui/icons-react'
-import { cilPrint, cilSpreadsheet } from '@coreui/icons'
 import { getCurrentDateTimeFormatted } from '../../../utils/Date'
 import CabangSelector from '../../modals/CabangSelector'
+import FilterField from '@/components/app/FilterField'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 
@@ -249,7 +254,14 @@ const PNL2 = () => {
   const exportToExcel = async () => {
     document.body.style.cursor = 'wait'
     try {
-      const response = await fetchPNL(1, -1, currentMonth, currentYear, previousYear, selectedCabangs)
+      const response = await fetchPNL(
+        1,
+        -1,
+        currentMonth,
+        currentYear,
+        previousYear,
+        selectedCabangs,
+      )
       const allData = response.data
 
       const workbook = new ExcelJS.Workbook()
@@ -340,7 +352,14 @@ const PNL2 = () => {
     try {
       document.body.style.cursor = 'wait'
 
-      const response = await fetchPNL(1, -1, currentMonth, currentYear, previousYear, selectedCabangs)
+      const response = await fetchPNL(
+        1,
+        -1,
+        currentMonth,
+        currentYear,
+        previousYear,
+        selectedCabangs,
+      )
       const allData = response.data
 
       // Define columns
@@ -504,93 +523,128 @@ const PNL2 = () => {
   }
 
   return (
-    <CRow>
-      <CCol xs>
-        <CCard className="mb-4">
-          <CCardHeader>
-            Laporan PNL (Profit & Loss)
-            <CDropdown className="float-end">
-              <CDropdownToggle color="warning" size="sm">
-                Export
-              </CDropdownToggle>
-              <CDropdownMenu>
-                <CDropdownItem onClick={exportToExcel}>
-                  <CIcon icon={cilSpreadsheet} className="me-2" />
-                  Excel
-                </CDropdownItem>
-                <CDropdownItem onClick={exportToPDF}>
-                  <CIcon icon={cilPrint} className="me-2" />
-                  PDF
-                </CDropdownItem>
-              </CDropdownMenu>
-            </CDropdown>
-          </CCardHeader>
-          <CCardBody>
-            <div className="mb-3">
-              <CRow>
-                <CCol xs={12} sm={2}>
-                  <label className="form-label">Cabang</label>
-                  <div>
-                    <CabangSelector
-                      fullWidth
-                      onSelect={(items) => {
-                        setSelectedCabangs(items)
-                        setPage(1)
-                      }}
-                      selectedItems={selectedCabangs}
-                    />
-                  </div>
-                </CCol>
-                <CCol xs={12} sm={3}>
-                  <label className="form-label">Month</label>
-                  <CFormSelect value={currentMonth} onChange={handleMonthChange}>
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Laporan PNL (Profit & Loss)</CardTitle>
+          <CardAction>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  Export
+                  <ChevronDown aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onSelect={exportToExcel}>
+                    <FileSpreadsheet aria-hidden="true" className="text-success" />
+                    Excel
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={exportToPDF}>
+                    <FileText aria-hidden="true" />
+                    PDF
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField label="Cabang" className="lg:col-span-2">
+              <CabangSelector
+                fullWidth
+                onSelect={(items) => {
+                  setSelectedCabangs(items)
+                  setPage(1)
+                }}
+                selectedItems={selectedCabangs}
+              />
+            </FilterField>
+            <FilterField label="Month" htmlFor="pnl2-month" className="lg:col-span-3">
+              <Select
+                value={String(currentMonth)}
+                onValueChange={(value) => handleMonthChange({ target: { value } })}
+              >
+                <SelectTrigger id="pnl2-month" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
                     {generateMonthOptions().map((month) => (
-                      <option key={month.value} value={month.value}>
+                      <SelectItem key={month.value} value={String(month.value)}>
                         {month.label}
-                      </option>
+                      </SelectItem>
                     ))}
-                  </CFormSelect>
-                </CCol>
-                <CCol xs={12} sm={3}>
-                  <label className="form-label">Year (Current)</label>
-                  <CFormSelect value={currentYear} onChange={handleCurrentYearChange}>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField
+              label="Year (Current)"
+              htmlFor="pnl2-current-year"
+              className="lg:col-span-3"
+            >
+              <Select
+                value={String(currentYear)}
+                onValueChange={(value) => handleCurrentYearChange({ target: { value } })}
+              >
+                <SelectTrigger id="pnl2-current-year" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
                     {generateYearOptions().map((year) => (
-                      <option key={year} value={year}>
+                      <SelectItem key={year} value={String(year)}>
                         {year}
-                      </option>
+                      </SelectItem>
                     ))}
-                  </CFormSelect>
-                </CCol>
-                <CCol xs={12} sm={3}>
-                  <label className="form-label">Year (Previous)</label>
-                  <CFormSelect value={previousYear} onChange={handlePreviousYearChange}>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField
+              label="Year (Previous)"
+              htmlFor="pnl2-previous-year"
+              className="lg:col-span-3"
+            >
+              <Select
+                value={String(previousYear)}
+                onValueChange={(value) => handlePreviousYearChange({ target: { value } })}
+              >
+                <SelectTrigger id="pnl2-previous-year" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
                     {generateYearOptions().map((year) => (
-                      <option key={year} value={year}>
+                      <SelectItem key={year} value={String(year)}>
                         {year}
-                      </option>
+                      </SelectItem>
                     ))}
-                  </CFormSelect>
-                </CCol>
-              </CRow>
-            </div>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+          </div>
 
-            <DataTable
-              dense
-              title="PNL Report"
-              columns={column}
-              data={data}
-              progressPending={loading}
-              pagination
-              paginationServer
-              paginationTotalRows={totalRows}
-              onChangeRowsPerPage={handlePerRowsChange}
-              onChangePage={handlePageChange}
-              button
-            />
-          </CCardBody>
-        </CCard>
-      </CCol>
-    </CRow>
+          <DataTable
+            dense
+            title="PNL Report"
+            columns={column}
+            data={data}
+            progressPending={loading}
+            pagination
+            paginationServer
+            paginationTotalRows={totalRows}
+            onChangeRowsPerPage={handlePerRowsChange}
+            onChangePage={handlePageChange}
+            button
+          />
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 

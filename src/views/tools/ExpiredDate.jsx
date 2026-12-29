@@ -1,40 +1,54 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  CAlert,
-  CButton,
-  CCard,
-  CCardBody,
-  CCardHeader,
-  CCol,
-  CFormCheck,
-  CFormInput,
-  CFormSelect,
-  CModal,
-  CModalBody,
-  CModalFooter,
-  CModalHeader,
-  CModalTitle,
-  CRow,
-  CSpinner,
-  CTable,
-  CTableBody,
-  CTableDataCell,
-  CTableHead,
-  CTableHeaderCell,
-  CTableRow,
-} from '@coreui/react'
-import CIcon from '@coreui/icons-react'
-import { cilCalendar, cilClone } from '@coreui/icons'
+import { AlertCircle, AlertTriangle, CalendarDays, CheckCircle2, Copy, Info } from 'lucide-react'
 import axios from 'axios'
-import { toast, ToastContainer } from 'react-toastify'
-import 'react-toastify/dist/ReactToastify.css'
+import { toast } from 'sonner'
 import Pagination from '../../components/Pagination'
 import { formatDateToDDMMYYYY } from '../../utils/Date'
+import FilterField from '@/components/app/FilterField'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from '@/components/ui/field'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Spinner } from '@/components/ui/spinner'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 
 const ENDPOINT_URL = import.meta.env.VITE_BACKEND_URL
 const MIN_SEARCH_LENGTH = 3
 
 const formatEd = (date) => (date ? formatDateToDDMMYYYY(date) : '(kosong)')
+
+const headClass = 'text-xs font-semibold tracking-wide text-muted-foreground uppercase'
 
 const batchKey = (b) => `${b.KodeItem}|${b.BatchNumber}`
 
@@ -188,284 +202,342 @@ const ExpiredDate = () => {
   const totalPages = Math.max(1, Math.ceil(totalRows / perPage))
 
   return (
-    <CRow>
-      <ToastContainer />
-      <CCol xs>
-        <CCard className="mb-4">
-          <CCardHeader>Ubah Expired Date</CCardHeader>
-          <CCardBody>
-            <CRow className="g-2 mb-3">
-              <CCol xs={12} sm={1}>
-                <CFormSelect
-                  aria-label="Jumlah baris"
-                  value={perPage}
-                  onChange={(e) => {
-                    setPerPage(parseInt(e.target.value, 10))
-                    setPage(1)
-                  }}
+    <div data-slot="page" className="flex flex-col gap-6">
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle>Ubah Expired Date</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-12">
+            <FilterField
+              label="Jumlah baris"
+              htmlFor="expired-date-per-page"
+              className="lg:col-span-2"
+            >
+              <Select
+                value={String(perPage)}
+                onValueChange={(value) => {
+                  setPerPage(parseInt(value, 10))
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger id="expired-date-per-page" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
+                    <SelectItem value="1000">All</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField
+              label="Cari"
+              htmlFor="expired-date-search"
+              className={canEdit ? 'lg:col-span-6' : 'lg:col-span-8'}
+            >
+              <Input
+                id="expired-date-search"
+                type="text"
+                placeholder="Cari kode barang, nama barang, atau batch number..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </FilterField>
+            <div className="lg:col-span-2">
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={openDoubleModal}
+                disabled={loadingDouble}
+              >
+                <Copy data-icon="inline-start" aria-hidden="true" className="text-warning" />
+                Cek Double ED
+              </Button>
+            </div>
+            {canEdit && (
+              <div className="lg:col-span-2">
+                <Button
+                  variant="destructive"
+                  className="w-full"
+                  onClick={openModal}
+                  disabled={!searchReady || loading || totalRows === 0}
                 >
-                  <option value="20">20</option>
-                  <option value="50">50</option>
-                  <option value="100">100</option>
-                  <option value="1000">All</option>
-                </CFormSelect>
-              </CCol>
-              <CCol xs={12} sm={canEdit ? 7 : 9}>
-                <CFormInput
-                  type="text"
-                  placeholder="Cari kode barang, nama barang, atau batch number..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </CCol>
-              <CCol xs={12} sm={2} className="d-grid">
-                <CButton color="warning" onClick={openDoubleModal} disabled={loadingDouble}>
-                  <CIcon icon={cilClone} className="me-2" />
-                  Cek Double ED
-                </CButton>
-              </CCol>
-              {canEdit && (
-                <CCol xs={12} sm={2} className="d-grid">
-                  <CButton
-                    color="danger"
-                    onClick={openModal}
-                    disabled={!searchReady || loading || totalRows === 0}
-                  >
-                    <CIcon icon={cilCalendar} className="me-2" />
-                    Ganti ED
-                  </CButton>
-                </CCol>
-              )}
-            </CRow>
+                  <CalendarDays data-icon="inline-start" aria-hidden="true" />
+                  Ganti ED
+                </Button>
+              </div>
+            )}
+          </div>
 
-            {error && <CAlert color="danger">{error}</CAlert>}
-            {!searchReady && (
-              <CAlert color="info">
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle aria-hidden="true" />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          {!searchReady && (
+            <Alert>
+              <Info aria-hidden="true" />
+              <AlertDescription>
                 Ketik minimal {MIN_SEARCH_LENGTH} karakter kode barang, nama barang, atau batch
                 number.
-              </CAlert>
-            )}
+              </AlertDescription>
+            </Alert>
+          )}
 
-            <CTable hover striped bordered responsive small>
-              <CTableHead>
-                <CTableRow>
-                  <CTableHeaderCell>No</CTableHeaderCell>
-                  <CTableHeaderCell>No Transaksi</CTableHeaderCell>
-                  <CTableHeaderCell>Tgl Transaksi</CTableHeaderCell>
-                  <CTableHeaderCell>Kode Item</CTableHeaderCell>
-                  <CTableHeaderCell>Nama Barang</CTableHeaderCell>
-                  <CTableHeaderCell>Batch Number</CTableHeaderCell>
-                  <CTableHeaderCell>ED</CTableHeaderCell>
-                </CTableRow>
-              </CTableHead>
-              <CTableBody>
+          <div className="overflow-hidden rounded-lg border">
+            <Table>
+              <TableHeader className="bg-muted/60">
+                <TableRow>
+                  <TableHead className={headClass}>No</TableHead>
+                  <TableHead className={headClass}>No Transaksi</TableHead>
+                  <TableHead className={headClass}>Tgl Transaksi</TableHead>
+                  <TableHead className={headClass}>Kode Item</TableHead>
+                  <TableHead className={headClass}>Nama Barang</TableHead>
+                  <TableHead className={headClass}>Batch Number</TableHead>
+                  <TableHead className={headClass}>ED</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {loading && (
-                  <CTableRow>
-                    <CTableDataCell colSpan={7} className="text-center">
-                      <CSpinner size="sm" className="me-2" />
-                      Memuat data...
-                    </CTableDataCell>
-                  </CTableRow>
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center text-muted-foreground">
+                      <span className="inline-flex items-center gap-2">
+                        <Spinner />
+                        Memuat data...
+                      </span>
+                    </TableCell>
+                  </TableRow>
                 )}
                 {!loading && searchReady && data.length === 0 && !error && (
-                  <CTableRow>
-                    <CTableDataCell colSpan={7} className="text-center">
-                      Tidak ada data
-                    </CTableDataCell>
-                  </CTableRow>
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center text-muted-foreground">
+                      <Empty className="border-0 p-6">
+                        <EmptyHeader>
+                          <EmptyTitle>Tidak ada data</EmptyTitle>
+                        </EmptyHeader>
+                      </Empty>
+                    </TableCell>
+                  </TableRow>
                 )}
                 {!loading &&
                   data.map((item, idx) => (
-                    <CTableRow key={item.BatchNumberTransactionId}>
-                      <CTableDataCell>{idx + 1 + (page - 1) * perPage}</CTableDataCell>
-                      <CTableDataCell className="text-nowrap">{item.NoTransaksi}</CTableDataCell>
-                      <CTableDataCell className="text-nowrap">
+                    <TableRow key={item.BatchNumberTransactionId}>
+                      <TableCell className="tabular-nums">
+                        {idx + 1 + (page - 1) * perPage}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{item.NoTransaksi}</TableCell>
+                      <TableCell className="whitespace-nowrap tabular-nums">
                         {formatEd(item.TglTransaksi)}
-                      </CTableDataCell>
-                      <CTableDataCell className="text-nowrap">{item.KodeItem}</CTableDataCell>
-                      <CTableDataCell>{item.NamaBarang}</CTableDataCell>
-                      <CTableDataCell className="text-nowrap">{item.BatchNumber}</CTableDataCell>
-                      <CTableDataCell className="text-nowrap">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{item.KodeItem}</TableCell>
+                      <TableCell className="whitespace-normal">{item.NamaBarang}</TableCell>
+                      <TableCell className="whitespace-nowrap">{item.BatchNumber}</TableCell>
+                      <TableCell className="whitespace-nowrap tabular-nums">
                         {formatEd(item.TglExpired)}
-                      </CTableDataCell>
-                    </CTableRow>
+                      </TableCell>
+                    </TableRow>
                   ))}
-              </CTableBody>
-            </CTable>
+              </TableBody>
+            </Table>
+          </div>
 
-            <div className="d-flex justify-content-between mt-3">
-              <Pagination page={page} totalPages={totalPages} setPage={setPage} />
-              <div className="text-body-secondary small">Total {totalRows} transaksi</div>
-            </div>
-          </CCardBody>
-        </CCard>
-      </CCol>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <Pagination page={page} totalPages={totalPages} setPage={setPage} />
+            <div className="text-sm text-muted-foreground">Total {totalRows} transaksi</div>
+          </div>
+        </CardContent>
+      </Card>
 
-      <CModal
-        visible={doubleOpen}
-        onClose={() => setDoubleOpen(false)}
-        alignment="center"
-        size="xl"
-        scrollable
-      >
-        <CModalHeader>
-          <CModalTitle>Cek Double ED</CModalTitle>
-        </CModalHeader>
-        <CModalBody>
+      <Dialog open={doubleOpen} onOpenChange={(o) => !o && setDoubleOpen(false)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+          <DialogHeader>
+            <DialogTitle>Cek Double ED</DialogTitle>
+          </DialogHeader>
           {loadingDouble && (
-            <div className="text-center">
-              <CSpinner size="sm" className="me-2" />
+            <div className="flex items-center justify-center gap-2 text-muted-foreground">
+              <Spinner />
               Memuat data...
             </div>
           )}
           {!loadingDouble && doubleRows.length === 0 && (
-            <CAlert color="success" className="mb-0">
-              Tidak ada batch dengan ED lebih dari satu.
-            </CAlert>
+            <Alert>
+              <CheckCircle2 aria-hidden="true" className="text-success" />
+              <AlertDescription>Tidak ada batch dengan ED lebih dari satu.</AlertDescription>
+            </Alert>
           )}
           {!loadingDouble && doubleRows.length > 0 && (
             <>
-              <div className="mb-2">
+              <div className="text-sm">
                 {doubleBatchCount} batch punya ED lebih dari satu. Klik baris untuk menampilkan
                 transaksi batch tersebut.
               </div>
-              <CTable hover bordered responsive small className="mb-0">
-                <CTableHead>
-                  <CTableRow>
-                    <CTableHeaderCell>Kode Item</CTableHeaderCell>
-                    <CTableHeaderCell>Nama Barang</CTableHeaderCell>
-                    <CTableHeaderCell>Batch Number</CTableHeaderCell>
-                    <CTableHeaderCell>Tgl Expired</CTableHeaderCell>
-                  </CTableRow>
-                </CTableHead>
-                <CTableBody>
-                  {doubleRows.map((row) => (
-                    <CTableRow
-                      key={`${batchKey(row)}|${row.TglExpired ?? ''}`}
-                      role="button"
-                      onClick={() => {
-                        setSearch(row.BatchNumber)
-                        setDoubleOpen(false)
-                      }}
-                    >
-                      <CTableDataCell className="text-nowrap">{row.KodeItem}</CTableDataCell>
-                      <CTableDataCell>{row.NamaBarang}</CTableDataCell>
-                      <CTableDataCell className="text-nowrap">{row.BatchNumber}</CTableDataCell>
-                      <CTableDataCell className="text-nowrap">
-                        {formatEd(row.TglExpired)}
-                      </CTableDataCell>
-                    </CTableRow>
-                  ))}
-                </CTableBody>
-              </CTable>
+              <div className="overflow-hidden rounded-lg border">
+                <Table>
+                  <TableHeader className="bg-muted/60">
+                    <TableRow>
+                      <TableHead className={headClass}>Kode Item</TableHead>
+                      <TableHead className={headClass}>Nama Barang</TableHead>
+                      <TableHead className={headClass}>Batch Number</TableHead>
+                      <TableHead className={headClass}>Tgl Expired</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {doubleRows.map((row) => (
+                      <TableRow
+                        key={`${batchKey(row)}|${row.TglExpired ?? ''}`}
+                        role="button"
+                        className="cursor-pointer"
+                        onClick={() => {
+                          setSearch(row.BatchNumber)
+                          setDoubleOpen(false)
+                        }}
+                      >
+                        <TableCell className="whitespace-nowrap">{row.KodeItem}</TableCell>
+                        <TableCell className="whitespace-normal">{row.NamaBarang}</TableCell>
+                        <TableCell className="whitespace-nowrap">{row.BatchNumber}</TableCell>
+                        <TableCell className="whitespace-nowrap tabular-nums">
+                          {formatEd(row.TglExpired)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             </>
           )}
-        </CModalBody>
-        <CModalFooter>
-          <CButton color="secondary" variant="outline" onClick={() => setDoubleOpen(false)}>
-            Tutup
-          </CButton>
-        </CModalFooter>
-      </CModal>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDoubleOpen(false)}>
+              Tutup
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      <CModal
-        visible={modalOpen}
-        onClose={() => !saving && setModalOpen(false)}
-        alignment="center"
-        size="lg"
-      >
-        <CModalHeader>
-          <CModalTitle>Ganti ED</CModalTitle>
-        </CModalHeader>
-        <CModalBody>
+      <Dialog open={modalOpen} onOpenChange={(o) => !o && !saving && setModalOpen(false)}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Ganti ED</DialogTitle>
+          </DialogHeader>
           {loadingBatches && (
-            <div className="text-center">
-              <CSpinner size="sm" className="me-2" />
+            <div className="flex items-center justify-center gap-2 text-muted-foreground">
+              <Spinner />
               Memuat daftar batch...
             </div>
           )}
           {!loadingBatches && batches.length > 0 && (
-            <>
-              <CFormSelect
-                label="Barang dan batch"
-                value={selectedBatchKey}
-                onChange={(e) => {
-                  setSelectedBatchKey(e.target.value)
-                  setSelectedEd('')
-                }}
-                disabled={saving}
-                className="mb-1"
-              >
-                {batches.map((b) => (
-                  <option key={batchKey(b)} value={batchKey(b)}>
-                    {b.KodeItem} - {b.NamaBarang} - Batch {b.BatchNumber}
-                    {b.expiredDates.length > 1 ? ` (${b.expiredDates.length} ED berbeda)` : ''}
-                  </option>
-                ))}
-              </CFormSelect>
-              {batchesTruncated && (
-                <div className="text-body-secondary small mb-2">
-                  Hanya sebagian batch yang ditampilkan. Perjelas pencarian untuk menemukan batch
-                  lain.
-                </div>
-              )}
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="expired-date-batch">Barang dan batch</FieldLabel>
+                <Select
+                  value={selectedBatchKey || ''}
+                  onValueChange={(value) => {
+                    setSelectedBatchKey(value)
+                    setSelectedEd('')
+                  }}
+                  disabled={saving}
+                >
+                  <SelectTrigger id="expired-date-batch" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {batches.map((b) => (
+                        <SelectItem key={batchKey(b)} value={String(batchKey(b))}>
+                          {b.KodeItem} - {b.NamaBarang} - Batch {b.BatchNumber}
+                          {b.expiredDates.length > 1
+                            ? ` (${b.expiredDates.length} ED berbeda)`
+                            : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                {batchesTruncated && (
+                  <FieldDescription>
+                    Hanya sebagian batch yang ditampilkan. Perjelas pencarian untuk menemukan batch
+                    lain.
+                  </FieldDescription>
+                )}
+              </Field>
 
               {selectedBatch && (
-                <div className="mt-3">
-                  <div className="mb-2">
-                    Pilih ED yang benar untuk batch <strong>{selectedBatch.BatchNumber}</strong>.
-                    Semua {batchTotal(selectedBatch)} transaksi batch ini akan memakai ED yang
-                    dipilih.
-                  </div>
-                  {selectedBatch.expiredDates.map((e) => (
-                    <CFormCheck
-                      key={e.TglExpired ?? 'kosong'}
-                      type="radio"
-                      name="tglExpired"
-                      id={`ed-${e.TglExpired ?? 'kosong'}`}
-                      value={e.TglExpired ?? ''}
-                      label={`${formatEd(e.TglExpired)} (dipakai ${e.JmlTransaksi} transaksi)`}
-                      checked={selectedEd === e.TglExpired}
-                      onChange={() => setSelectedEd(e.TglExpired)}
-                      disabled={saving || !e.TglExpired}
-                    />
-                  ))}
+                <div className="flex flex-col gap-3">
+                  <FieldSet>
+                    <FieldLegend variant="label">
+                      Pilih ED yang benar untuk batch <strong>{selectedBatch.BatchNumber}</strong>.
+                      Semua {batchTotal(selectedBatch)} transaksi batch ini akan memakai ED yang
+                      dipilih.
+                    </FieldLegend>
+                    <FieldGroup role="radiogroup" className="gap-2">
+                      {selectedBatch.expiredDates.map((e) => (
+                        <Field
+                          key={e.TglExpired ?? 'kosong'}
+                          orientation="horizontal"
+                          data-disabled={saving || !e.TglExpired}
+                        >
+                          <input
+                            type="radio"
+                            name="tglExpired"
+                            id={`ed-${e.TglExpired ?? 'kosong'}`}
+                            value={e.TglExpired ?? ''}
+                            checked={selectedEd === e.TglExpired}
+                            onChange={() => setSelectedEd(e.TglExpired)}
+                            disabled={saving || !e.TglExpired}
+                            className="size-4 accent-primary disabled:cursor-not-allowed"
+                          />
+                          <FieldLabel htmlFor={`ed-${e.TglExpired ?? 'kosong'}`}>
+                            {`${formatEd(e.TglExpired)} (dipakai ${e.JmlTransaksi} transaksi)`}
+                          </FieldLabel>
+                        </Field>
+                      ))}
+                    </FieldGroup>
+                  </FieldSet>
                   {singleEd && (
-                    <CAlert color="info" className="mt-3 mb-0">
-                      Semua transaksi batch ini sudah memakai ED yang sama.
-                    </CAlert>
+                    <Alert>
+                      <Info aria-hidden="true" />
+                      <AlertDescription>
+                        Semua transaksi batch ini sudah memakai ED yang sama.
+                      </AlertDescription>
+                    </Alert>
                   )}
                   {selectedEd && changedCount > 0 && (
-                    <CAlert color="warning" className="mt-3 mb-0">
-                      {changedCount} transaksi akan diubah menjadi ED{' '}
-                      <strong>{formatEd(selectedEd)}</strong>. ED di dokumen sumber (penerimaan
-                      barang, purchase bill, transaksi persediaan) untuk batch ini juga ikut diubah.
-                    </CAlert>
+                    <Alert>
+                      <AlertTriangle aria-hidden="true" className="text-warning" />
+                      <AlertDescription>
+                        <p>
+                          {changedCount} transaksi akan diubah menjadi ED{' '}
+                          <strong>{formatEd(selectedEd)}</strong>. ED di dokumen sumber (penerimaan
+                          barang, purchase bill, transaksi persediaan) untuk batch ini juga ikut
+                          diubah.
+                        </p>
+                      </AlertDescription>
+                    </Alert>
                   )}
                 </div>
               )}
-            </>
+            </FieldGroup>
           )}
-        </CModalBody>
-        <CModalFooter>
-          <CButton
-            color="secondary"
-            variant="outline"
-            onClick={() => setModalOpen(false)}
-            disabled={saving}
-          >
-            Batal
-          </CButton>
-          <CButton
-            color="danger"
-            onClick={saveEd}
-            disabled={!selectedEd || singleEd || changedCount === 0 || saving}
-          >
-            {saving ? 'Menyimpan...' : 'Simpan'}
-          </CButton>
-        </CModalFooter>
-      </CModal>
-    </CRow>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setModalOpen(false)} disabled={saving}>
+              Batal
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={saveEd}
+              disabled={!selectedEd || singleEd || changedCount === 0 || saving}
+            >
+              {saving && <Spinner data-icon="inline-start" />}
+              {saving ? 'Menyimpan...' : 'Simpan'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   )
 }
 

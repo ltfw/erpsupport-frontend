@@ -1,0 +1,260 @@
+/* shadcn/ui + Tailwind v4 entry */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* useColorMode (src/hooks/use-color-mode.js) puts .dark on <html> */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* State variants used by the Nova-style components (copied from shadcn/tailwind.css). */
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-selected {
+  &:where([data-selected="true"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]),
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * Tokens. Brand: SDL blue primary, SDL navy sidebar with an orange active marker.
+ * Contrast (WCAG AA, checked): foreground 19.9:1 / 19.1:1; muted-foreground 5.3:1 on
+ * background and 4.8:1 on muted (light), 7.8:1 / 6.9:1 (dark); primary-foreground on primary
+ * 5.5:1 / 7.8:1; input border 3.3:1 / 3.3:1; sidebar text 8.5:1, sidebar muted 5.6:1.
+ */
+:root {
+  --radius: 0.5rem;
+  --background: #ffffff;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --popover: #ffffff;
+  --popover-foreground: #09090b;
+  --primary: #1a6fa3;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #6b6b74;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --destructive: #c4362f;
+  --destructive-foreground: #ffffff;
+  --success: #1d7d4b;
+  --warning: #b45309;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #1a6fa3;
+  --canvas: #eef1f5;
+  --chart-1: #1a6fa3;
+  --chart-2: #e2671c;
+  --chart-3: #0f7480;
+  --chart-4: #7b52b9;
+  --chart-5: #c4962a;
+  --sidebar: #0f2a3d;
+  --sidebar-foreground: #b9c6d0;
+  --sidebar-primary: #f2994a;
+  --sidebar-primary-foreground: #0f2a3d;
+  --sidebar-accent: rgba(255, 255, 255, 0.08);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-muted: #8fa1ae;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #ffffff;
+}
+
+.dark {
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #18181b;
+  --card-foreground: #fafafa;
+  --popover: #18181b;
+  --popover-foreground: #fafafa;
+  --primary: #6fb3e0;
+  --primary-foreground: #0b1a24;
+  --secondary: #27272a;
+  --secondary-foreground: #fafafa;
+  --muted: #27272a;
+  --muted-foreground: #a1a1aa;
+  --accent: #27272a;
+  --accent-foreground: #fafafa;
+  --destructive: #f07a72;
+  --destructive-foreground: #18181b;
+  --success: #4cc27f;
+  --warning: #f0a92e;
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.36);
+  --ring: #6fb3e0;
+  --canvas: #13171b;
+  --chart-1: #3a8fc4;
+  --chart-2: #ef7d3a;
+  --chart-3: #2ea3ae;
+  --chart-4: #a585dc;
+  --chart-5: #d6ad3c;
+  --sidebar: #111316;
+  --sidebar-foreground: #a1a1aa;
+  --sidebar-accent: rgba(255, 255, 255, 0.06);
+  --sidebar-muted: #8a8a93;
+  --sidebar-border: rgba(255, 255, 255, 0.06);
+}
+
+@theme inline {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-canvas: var(--canvas);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  ::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+
+  /* react-datepicker wraps its input in an inline-block; make it fill the filter column */
+  .react-datepicker-wrapper {
+    display: block;
+    width: 100%;
+  }
+
+  /* Its popup's focus-trap wrapper is a zero-height flex item; keep it out of the Field gap */
+  .react-datepicker__tab-loop {
+    position: absolute;
+  }
+
+  /* Print sheets (react-to-print copies these nodes into its iframe). Typography the print
+     templates were written against: paragraph spacing and headings as in Bootstrap's reboot. */
+  .print-doc {
+    color: #000;
+    background: #fff;
+  }
+
+  .print-doc p {
+    margin: 0 0 1rem;
+  }
+
+  .print-doc :is(h1, h2, h3, h4, h5, h6) {
+    margin: 0 0 0.5rem;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  .print-doc h2 {
+    font-size: 2rem;
+  }
+
+  .print-doc h3 {
+    font-size: 1.75rem;
+  }
+
+  .print-doc th {
+    text-align: inherit;
+  }
+
+  .print-doc :is(img, svg) {
+    display: inline-block;
+  }
+}
