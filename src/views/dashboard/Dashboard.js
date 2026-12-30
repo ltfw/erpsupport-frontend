@@ -132,28 +132,41 @@ const Panel = ({ title, note, action, children, className = '' }) => (
   </section>
 )
 
-const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
+const TIPE_JUAL_PARTS = [
+  { key: 'reguler', label: 'Reguler' },
+  { key: 'eKatalog', label: 'E-Katalog' },
+]
+const SUBDIST_PARTS = [
+  { key: 'nonSubdist', label: 'Non subdist' },
+  { key: 'subdist', label: 'Subdist' },
+]
+
+// Sales per month, stacked by two parts of the total. parts: [bottom, top], each { key, label }
+const SalesTrend = ({ title, note, parts, trend, isCurrentMonth, asOfDate, tokens }) => {
   const [showTable, setShowTable] = useState(false)
-  const year = month.slice(0, 4)
+  const [bottom, top] = parts
+  const totalOf = (t) => t[bottom.key] + t[top.key]
   const lastIdx = trend.length - 1
   // Axis unit follows the scale: miliar for company-wide, juta for a small cabang
-  const peak = Math.max(0, ...trend.map((t) => t.reguler + t.eKatalog))
+  const peak = Math.max(0, ...trend.map(totalOf))
   const axisTick = (v) => {
     if (v === 0) return '0'
     return peak >= 2e9 ? `Rp ${nf(0).format(v / 1e9)} M` : `Rp ${nf(0).format(v / 1e6)} jt`
   }
-  const labels = trend.map((t, i) =>
-    i === lastIdx && isCurrentMonth
-      ? `${BULAN[t.bulan - 1]} (s.d. ${Number(asOfDate.slice(8))})`
-      : BULAN[t.bulan - 1],
-  )
+  // The running month says how far its sales go
+  const day = Number(asOfDate.slice(8))
+  const isRunning = (i) => i === lastIdx && isCurrentMonth
+  const labelOf = (t, i) => `${BULAN[t.bulan - 1]}${isRunning(i) ? ` (s.d. ${day})` : ''}`
 
   const data = {
-    labels,
+    // On two lines, so the months stay upright in a half-width card
+    labels: trend.map((t, i) =>
+      isRunning(i) ? [BULAN[t.bulan - 1], day === 1 ? '1' : `1–${day}`] : BULAN[t.bulan - 1],
+    ),
     datasets: [
       {
-        label: 'Reguler',
-        data: trend.map((t) => t.reguler),
+        label: bottom.label,
+        data: trend.map((t) => t[bottom.key]),
         backgroundColor: tokens.series1,
         borderColor: tokens.surface,
         borderWidth: { top: 2 },
@@ -162,8 +175,8 @@ const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
         stack: 'sales',
       },
       {
-        label: 'E-Katalog',
-        data: trend.map((t) => t.eKatalog),
+        label: top.label,
+        data: trend.map((t) => t[top.key]),
         backgroundColor: tokens.series2,
         borderWidth: 0,
         borderRadius: { topLeft: 4, topRight: 4 },
@@ -181,6 +194,7 @@ const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
       legend: { display: false },
       tooltip: {
         callbacks: {
+          title: ([item]) => labelOf(trend[item.dataIndex], item.dataIndex),
           label: (ctx) => `${ctx.dataset.label}: ${rupiahShort(ctx.parsed.y)}`,
           footer: (items) => `Total: ${rupiahShort(items.reduce((s, i) => s + i.parsed.y, 0))}`,
         },
@@ -208,8 +222,8 @@ const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
 
   return (
     <Panel
-      title={`Tren penjualan ${year}`}
-      note="Total penjualan per bulan, dipisah menurut tipe jual"
+      title={title}
+      note={note}
       className="dash-panel--trend"
       action={
         <Button variant="link" size="sm" onClick={() => setShowTable((v) => !v)}>
@@ -220,11 +234,11 @@ const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
       <div className="dash-legend">
         <span className="dash-legend__item">
           <span className="dash-swatch dash-swatch--1" />
-          Reguler
+          {bottom.label}
         </span>
         <span className="dash-legend__item">
           <span className="dash-swatch dash-swatch--2" />
-          E-Katalog
+          {top.label}
         </span>
       </div>
       {showTable ? (
@@ -234,10 +248,10 @@ const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
               <tr>
                 <th scope="col">Bulan</th>
                 <th scope="col" className="num">
-                  Reguler
+                  {bottom.label}
                 </th>
                 <th scope="col" className="num">
-                  E-Katalog
+                  {top.label}
                 </th>
                 <th scope="col" className="num">
                   Total
@@ -247,10 +261,10 @@ const SalesTrend = ({ trend, month, isCurrentMonth, asOfDate, tokens }) => {
             <tbody>
               {trend.map((t, i) => (
                 <tr key={t.bulan}>
-                  <td>{labels[i]}</td>
-                  <td className="num">{rupiahFull(t.reguler)}</td>
-                  <td className="num">{rupiahFull(t.eKatalog)}</td>
-                  <td className="num">{rupiahFull(t.reguler + t.eKatalog)}</td>
+                  <td>{labelOf(t, i)}</td>
+                  <td className="num">{rupiahFull(t[bottom.key])}</td>
+                  <td className="num">{rupiahFull(t[top.key])}</td>
+                  <td className="num">{rupiahFull(totalOf(t))}</td>
                 </tr>
               ))}
             </tbody>
@@ -296,44 +310,50 @@ const pieSliceLabels = {
   },
 }
 
-// Prints the value above the last point, the chosen month
+// Prints each line's value at its last point, the chosen month: above it, or below for the lower of
+// two lines that end close together
 const lineEndLabel = {
   id: 'dashLineEndLabel',
   afterDatasetsDraw(chart, _args, opts) {
-    const point = chart.getDatasetMeta(0)?.data.at(-1)
-    if (!point || !opts.text) return
-    const { x, y } = point.getProps(['x', 'y'], true)
+    const ends = chart.data.datasets
+      .map((_, i) => ({ point: chart.getDatasetMeta(i).data.at(-1), text: opts.texts?.[i] }))
+      .filter((e) => e.point && e.text)
+      .map((e) => ({ ...e.point.getProps(['x', 'y'], true), text: e.text }))
+      .sort((a, b) => a.y - b.y)
     const { ctx } = chart
     ctx.save()
     ctx.font = `700 13px ${opts.font}`
     ctx.fillStyle = opts.color
     ctx.textAlign = 'right'
-    ctx.textBaseline = 'bottom'
-    ctx.fillText(opts.text, x + 6, y - 9)
+    ends.forEach(({ x, y, text }, i) => {
+      const below = i > 0 && y - ends[i - 1].y < 26
+      ctx.textBaseline = below ? 'top' : 'bottom'
+      ctx.fillText(text, x + 6, below ? y + 9 : y - 9)
+    })
     ctx.restore()
   },
 }
 
 // Small line chart, January to the chosen month, that fills the rest of its card.
-// points: [{ bulan, value, detail }]; needs two months with a value to be a trend.
-const MonthLine = ({ title, change, points, format, tick, color, tokens }) => {
+// lines: [{ label, color, points: [{ bulan, value, detail }] }], over the same months; needs two
+// months with a value to be a trend.
+const MonthLine = ({ title, change, lines, format, tick, max, tokens }) => {
+  const { points } = lines[0]
   if (points.filter((d) => d.value !== null).length < 2) return null
   const last = points.length - 1
 
   const data = {
     labels: points.map((d) => BULAN[d.bulan - 1]),
-    datasets: [
-      {
-        label: title,
-        data: points.map((d) => d.value),
-        borderColor: color,
-        backgroundColor: color,
-        borderWidth: 2,
-        pointRadius: points.map((_, i) => (i === last ? 4 : 2)),
-        pointHoverRadius: 5,
-        clip: false,
-      },
-    ],
+    datasets: lines.map((line) => ({
+      label: line.label,
+      data: line.points.map((d) => d.value),
+      borderColor: line.color,
+      backgroundColor: line.color,
+      borderWidth: 2,
+      pointRadius: line.points.map((_, i) => (i === last ? 4 : 2)),
+      pointHoverRadius: 5,
+      clip: false,
+    })),
   }
 
   const options = {
@@ -344,13 +364,16 @@ const MonthLine = ({ title, change, points, format, tick, color, tokens }) => {
       dashLineEndLabel: {
         color: tokens.strong,
         font: tokens.font,
-        text: points[last].value === null ? '' : format(points[last].value),
+        texts: lines.map(({ points: p }) => (p[last].value === null ? '' : format(p[last].value))),
       },
       legend: { display: false },
       tooltip: {
         callbacks: {
-          label: (ctx) => format(ctx.parsed.y),
-          afterLabel: (ctx) => points[ctx.dataIndex].detail,
+          label: (ctx) =>
+            lines.length > 1
+              ? `${ctx.dataset.label}: ${format(ctx.parsed.y)}`
+              : format(ctx.parsed.y),
+          afterLabel: (ctx) => lines[ctx.datasetIndex].points[ctx.dataIndex].detail,
         },
       },
     },
@@ -362,6 +385,7 @@ const MonthLine = ({ title, change, points, format, tick, color, tokens }) => {
       },
       y: {
         beginAtZero: true,
+        max,
         border: { display: false },
         grid: { color: tokens.grid },
         ticks: { color: tokens.text, maxTicksLimit: 4, callback: tick },
@@ -380,9 +404,17 @@ const MonthLine = ({ title, change, points, format, tick, color, tokens }) => {
           data={data}
           options={options}
           plugins={[lineEndLabel]}
-          aria-label={`${title}: ${points
-            .map((d) => `${BULAN[d.bulan - 1]} ${d.value === null ? 'tidak ada' : format(d.value)}`)
-            .join(', ')}`}
+          aria-label={`${title}. ${lines
+            .map(
+              (line) =>
+                `${line.label}: ${line.points
+                  .map(
+                    (d) =>
+                      `${BULAN[d.bulan - 1]} ${d.value === null ? 'tidak ada' : format(d.value)}`,
+                  )
+                  .join(', ')}`,
+            )
+            .join('. ')}`}
         />
       </div>
     </div>
@@ -401,40 +433,115 @@ const changeText = (points, digits, unit) => {
   return `${diff > 0 ? 'Naik' : 'Turun'} ${nf(digits).format(Math.abs(diff))} ${unit} dari ${prevMonth}`
 }
 
-// E-Katalog's share of sales month by month
-const EKatalogShare = ({ trend, tokens }) => {
-  const points = trend.map((t) => {
-    const total = t.reguler + t.eKatalog
-    return {
-      bulan: t.bulan,
-      value: total > 0 ? (t.eKatalog / total) * 100 : null,
-      detail: rupiahShort(t.eKatalog),
-    }
-  })
+// Reguler's and E-Katalog's share of sales month by month. The two always move by the same number of
+// points in opposite directions, so the change is told for E-Katalog only.
+const TipeJualShare = ({ trend, tokens }) => {
+  const shareOfMonth = (key) =>
+    trend.map((t) => {
+      const total = t.reguler + t.eKatalog
+      return {
+        bulan: t.bulan,
+        value: total > 0 ? (t[key] / total) * 100 : null,
+        detail: rupiahShort(t[key]),
+      }
+    })
+  const reguler = shareOfMonth('reguler')
+  const eKatalog = shareOfMonth('eKatalog')
+  const change = changeText(eKatalog, 1, 'poin')
   return (
     <MonthLine
-      title="Porsi E-Katalog per bulan"
-      change={changeText(points, 1, 'poin')}
-      points={points}
+      title="Porsi per bulan"
+      change={change && `E-Katalog ${change[0].toLowerCase()}${change.slice(1)}`}
+      lines={[
+        { label: 'Reguler', color: tokens.series1, points: reguler },
+        { label: 'E-Katalog', color: tokens.series2, points: eKatalog },
+      ]}
       format={(v) => pct(v)}
       tick={(v) => `${nf(0).format(v)}%`}
-      color={tokens.series2}
+      max={100}
       tokens={tokens}
     />
   )
 }
 
 const DOAR_BASIS_OPTIONS = [
-  { value: 'all', label: 'All AR' },
-  { value: 'dpp', label: 'DPP only' },
+  { value: 'dpp', label: 'DPP' },
+  { value: 'net', label: 'NET+PPN' },
 ]
 
-// DOAR (days of outstanding receivable) of the chosen month, with the figures behind it.
-// The receivable counts either in full or without its PPN.
+const DOAR_BASIS = {
+  dpp: { piutang: 'Piutang DPP', penjualan: 'Penjualan HNA' },
+  net: { piutang: 'Piutang DPP + PPN', penjualan: 'Penjualan NET + PPN' },
+}
+
+// Whether the Satoria group and the invoices under Outlet bermasalah count
+const DOAR_SCOPE_OPTIONS = [
+  { value: 'include', label: 'Include' },
+  { value: 'exclude', label: 'Exclude' },
+]
+
+const DOAR_SCOPE_NOTE = {
+  include: 'termasuk Satoria Group dan outlet bermasalah',
+  exclude: 'di luar Satoria Group dan faktur outlet bermasalah',
+}
+
+const DOAR_VIEW_OPTIONS = [
+  { value: 'chart', label: 'Grafik' },
+  { value: 'table', label: 'Tabel' },
+]
+
+// Every month's DOAR and the figures behind it, the chosen month on top
+const DoarTable = ({ doar, basis, isCurrentMonth, asOfDate }) => (
+  <div className="dash-table-wrap dash-doar-table" id="dash-doar" tabIndex={0}>
+    <table className="dash-table">
+      <thead>
+        <tr>
+          <th scope="col">Bulan</th>
+          <th scope="col" className="num">
+            DOAR (hari)
+          </th>
+          <th scope="col" className="num">
+            {basis.piutang}
+          </th>
+          <th scope="col" className="num">
+            {basis.penjualan}
+          </th>
+          <th scope="col" className="num">
+            Hari
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {[...doar].reverse().map((d, i) => (
+          <tr key={d.bulan}>
+            <td>
+              {BULAN[d.bulan - 1]}
+              {i === 0 && isCurrentMonth && ` (s.d. ${Number(asOfDate.slice(8))})`}
+            </td>
+            <td className="num dash-doar-table__value">
+              {d.hari === null ? '–' : nf(1).format(d.hari)}
+            </td>
+            <td className="num">{d.piutang === null ? '–' : rupiahFull(d.piutang)}</td>
+            <td className="num">{rupiahFull(d.penjualan)}</td>
+            <td className="num">{d.jumlahHari}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)
+
+// DOAR (days of outstanding receivable) of the chosen month, with the figures behind it
 const DoarCard = ({ doar: months, month, isCurrentMonth, asOfDate, tokens }) => {
-  const [basis, setBasis] = useState('all')
-  const dppOnly = basis === 'dpp'
-  const doar = months.map((d) => (dppOnly ? { ...d, piutang: d.piutangDpp, hari: d.hariDpp } : d))
+  const [basisKey, setBasisKey] = useState('dpp')
+  const [scope, setScope] = useState('exclude')
+  const [view, setView] = useState('chart')
+  const basis = DOAR_BASIS[basisKey]
+  const doar = months.map((d) => ({
+    bulan: d.bulan,
+    jumlahHari: d.jumlahHari,
+    ...d[scope][basisKey],
+  }))
   const now = doar[doar.length - 1]
   const year = month.slice(0, 4)
   const monthLabel = `${BULAN_PANJANG[now.bulan - 1]} ${year}`
@@ -449,72 +556,95 @@ const DoarCard = ({ doar: months, month, isCurrentMonth, asOfDate, tokens }) => 
       d.hari === null
         ? ''
         : [
-            `${dppOnly ? 'Piutang DPP' : 'Piutang'} ${rupiahShort(d.piutang)}`,
-            `Penjualan bersih ${rupiahShort(d.penjualanBersih)}`,
+            `${basis.piutang} ${rupiahShort(d.piutang)}`,
+            `${basis.penjualan} ${rupiahShort(d.penjualan)}`,
           ],
   }))
 
   return (
     <Panel
       title="DOAR"
-      note={`${monthLabel}, di luar Satoria Group dan faktur outlet bermasalah`}
+      note={`${monthLabel}, ${DOAR_SCOPE_NOTE[scope]}`}
       className="dash-panel--mix"
       action={
-        <PillTabs
-          items={DOAR_BASIS_OPTIONS}
-          value={basis}
-          onChange={setBasis}
-          label="Dasar piutang DOAR"
-          controls="dash-doar"
-          compact
-        />
+        <div className="dash-doar-switches">
+          <PillTabs
+            items={DOAR_VIEW_OPTIONS}
+            value={view}
+            onChange={setView}
+            label="Tampilan DOAR"
+            controls="dash-doar"
+            compact
+          />
+          <PillTabs
+            items={DOAR_BASIS_OPTIONS}
+            value={basisKey}
+            onChange={setBasisKey}
+            label="Dasar perhitungan DOAR"
+            controls="dash-doar"
+            compact
+          />
+          <PillTabs
+            items={DOAR_SCOPE_OPTIONS}
+            value={scope}
+            onChange={setScope}
+            label="Satoria Group dan outlet bermasalah"
+            controls="dash-doar"
+            compact
+          />
+        </div>
       }
     >
-      <div className="dash-doar" id="dash-doar">
-        <p className="dash-doar__value">
-          {now.hari === null ? '–' : nf(1).format(now.hari)}
-          {now.hari !== null && <span> hari</span>}
-        </p>
-        <dl className="dash-doar__parts">
-          <div>
-            <dt>
-              {dppOnly ? 'Piutang DPP' : 'Piutang'} per {posisi}
-            </dt>
-            <dd title={now.piutang === null ? undefined : rupiahFull(now.piutang)}>
-              {now.piutang === null ? '–' : rupiahShort(now.piutang)}
-            </dd>
+      {view === 'table' ? (
+        <DoarTable doar={doar} basis={basis} isCurrentMonth={isCurrentMonth} asOfDate={asOfDate} />
+      ) : (
+        <>
+          <div className="dash-doar" id="dash-doar">
+            <p className="dash-doar__value">
+              {now.hari === null ? '–' : nf(1).format(now.hari)}
+              {now.hari !== null && <span> hari</span>}
+            </p>
+            <dl className="dash-doar__parts">
+              <div>
+                <dt>
+                  {basis.piutang} per {posisi}
+                </dt>
+                <dd title={now.piutang === null ? undefined : rupiahFull(now.piutang)}>
+                  {now.piutang === null ? '–' : rupiahShort(now.piutang)}
+                </dd>
+              </div>
+              <div>
+                <dt>{basis.penjualan}</dt>
+                <dd title={rupiahFull(now.penjualan)}>{rupiahShort(now.penjualan)}</dd>
+              </div>
+              <div>
+                <dt>Jumlah hari</dt>
+                <dd>{now.jumlahHari}</dd>
+              </div>
+            </dl>
+            {now.hari === null && (
+              <p className="dash-doar__note">
+                {now.piutang === null
+                  ? 'Data piutang baru tersedia mulai Maret 2025.'
+                  : 'Belum ada penjualan di bulan ini.'}
+              </p>
+            )}
           </div>
-          <div>
-            <dt>Penjualan bersih</dt>
-            <dd title={rupiahFull(now.penjualanBersih)}>{rupiahShort(now.penjualanBersih)}</dd>
-          </div>
-          <div>
-            <dt>Jumlah hari</dt>
-            <dd>{now.jumlahHari}</dd>
-          </div>
-        </dl>
-        {now.hari === null && (
-          <p className="dash-doar__note">
-            {now.piutang === null
-              ? 'Data piutang baru tersedia mulai Maret 2025.'
-              : 'Belum ada penjualan bersih di bulan ini.'}
-          </p>
-        )}
-      </div>
-      <MonthLine
-        title="DOAR per bulan"
-        // A running month has sales for part of its days only, so it isn't comparable yet
-        change={
-          isCurrentMonth
-            ? `Sementara, penjualan s.d. ${Number(asOfDate.slice(8))} ${BULAN[now.bulan - 1]}`
-            : changeText(points, 1, 'hari')
-        }
-        points={points}
-        format={hari}
-        tick={(v) => nf(0).format(v)}
-        color={tokens.series1}
-        tokens={tokens}
-      />
+          <MonthLine
+            title="DOAR per bulan"
+            // A running month has sales for part of its days only, so it isn't comparable yet
+            change={
+              isCurrentMonth
+                ? `Sementara, penjualan s.d. ${Number(asOfDate.slice(8))} ${BULAN[now.bulan - 1]}`
+                : changeText(points, 1, 'hari')
+            }
+            lines={[{ label: 'DOAR', color: tokens.series1, points }]}
+            format={hari}
+            tick={(v) => nf(0).format(v)}
+            tokens={tokens}
+          />
+        </>
+      )}
     </Panel>
   )
 }
@@ -607,7 +737,7 @@ const SalesMix = ({ trend, month, tokens }) => {
           </ul>
         </div>
       )}
-      <EKatalogShare trend={trend} tokens={tokens} />
+      <TipeJualShare trend={trend} tokens={tokens} />
     </Panel>
   )
 }
@@ -1812,11 +1942,24 @@ const Dashboard = () => {
     return rows
   }, [p])
 
-  // Produk terlaris and Pelanggan teratas share the last row. When the cards between the trend
-  // and that row are an odd number, the last of them takes the full width.
+  // An older backend sends no subdist figures
+  const hasSubdist = p?.trend[0]?.subdist !== undefined
+
+  // Produk terlaris and Pelanggan teratas share the last row. When the cards above that row are an
+  // odd number, the last of them takes the full width.
   const showCabang = data?.scope.cabang.length !== 1
   const oddCards =
-    [true, data?.doar, ar, data?.outletBermasalah, true, showCabang].filter(Boolean).length % 2 ===
+    [
+      true,
+      true,
+      hasSubdist,
+      data?.doarPerBulan,
+      ar,
+      data?.outletBermasalah,
+      true,
+      showCabang,
+    ].filter(Boolean).length %
+      2 ===
     1
 
   const scopeName = (() => {
@@ -1915,8 +2058,10 @@ const Dashboard = () => {
 
           <div className="dash-grid">
             <SalesTrend
+              title={`Tren penjualan ${data.period.month.slice(0, 4)}`}
+              note="Total penjualan per bulan, dipisah menurut tipe jual"
+              parts={TIPE_JUAL_PARTS}
               trend={p.trend}
-              month={data.period.month}
               isCurrentMonth={data.period.isCurrentMonth}
               asOfDate={data.period.asOfDate}
               tokens={tokens}
@@ -1924,9 +2069,21 @@ const Dashboard = () => {
 
             <SalesMix trend={p.trend} month={data.period.month} tokens={tokens} />
 
-            {data.doar && (
+            {hasSubdist && (
+              <SalesTrend
+                title="Tren penjualan subdist dan non subdist"
+                note="Total penjualan per bulan. Subdist = grup pelanggan FAS dan SDP."
+                parts={SUBDIST_PARTS}
+                trend={p.trend}
+                isCurrentMonth={data.period.isCurrentMonth}
+                asOfDate={data.period.asOfDate}
+                tokens={tokens}
+              />
+            )}
+
+            {data.doarPerBulan && (
               <DoarCard
-                doar={data.doar}
+                doar={data.doarPerBulan}
                 month={data.period.month}
                 isCurrentMonth={data.period.isCurrentMonth}
                 asOfDate={data.period.asOfDate}
@@ -2091,8 +2248,8 @@ const Dashboard = () => {
             PNL. {monthLabel}: Total Penjualan {rupiahFull(p.penjualan)} − retur{' '}
             {rupiahFull(p.retur)} − diskon distributor {rupiahFull(p.diskonDistributor)} = Penjualan
             Bersih {rupiahFull(p.penjualanBersih)}. Faktur klaim diskon (DSI) tidak ikut dihitung.
-            {data.doar &&
-              ' DOAR = piutang akhir bulan ÷ penjualan bersih bulan itu × jumlah hari di bulan itu. All AR = piutang termasuk PPN, DPP only = tanpa PPN. Satoria Group dan faktur outlet bermasalah tidak ikut dihitung, baik di piutang maupun penjualannya.'}
+            {data.doarPerBulan &&
+              ' DOAR DPP = DPP piutang yang belum lunas di akhir bulan ÷ Value HNA Laporan Penjualan × jumlah hari di bulan itu. DOAR NET+PPN = (DPP piutang + PPN 11%) ÷ (Value NET Laporan Penjualan + PPN 11%) × jumlah hari. DPP piutang = Pendapatan Usaha − diskon dari faktur yang belum lunas, sebesar bagian yang belum dibayar. Exclude = tanpa Satoria Group dan faktur outlet bermasalah, baik di piutang maupun penjualannya.'}
             {target &&
               ' Pencapaian sales = total penjualan − retur, sama dengan Laporan Penjualan. Pencapaian collection = pelunasan piutang di bulan ini termasuk SSP, tanpa pembayaran faktur klaim diskon (DSI).'}
           </p>

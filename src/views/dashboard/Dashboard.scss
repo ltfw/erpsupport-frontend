@@ -412,9 +412,28 @@
   background: var(--dash-surface);
 }
 
-.dash-panel--trend,
 .dash-panel--wide {
   grid-column: 1 / -1;
+}
+
+// Shares its row with a taller card; the chart takes the leftover height
+.dash-panel--trend {
+  display: flex;
+  flex-direction: column;
+
+  .dash-chart {
+    flex: 1 0 auto;
+  }
+
+  // Out of flow, so the canvas follows the card's height and never props it open
+  canvas {
+    position: absolute;
+    inset: 0;
+  }
+
+  .dash-table-wrap {
+    max-height: 340px;
+  }
 }
 
 .dash-panel__head {
@@ -602,6 +621,52 @@
   margin: 0;
   font-size: 0.8125rem;
   color: var(--dash-text-secondary);
+}
+
+// Chart/table switch, then the basis switch; both move below the title when the card is narrow
+.dash-doar-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  .dash-pills__tab {
+    padding-inline: 0.625rem;
+  }
+}
+
+.dash-panel__head:has(.dash-doar-switches) {
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+
+  > :first-child {
+    flex: 1 1 200px;
+  }
+}
+
+// As tall as the chart view, so switching doesn't move the cards below
+.dash-table-wrap.dash-doar-table {
+  max-height: 297px;
+
+  td {
+    white-space: nowrap;
+  }
+
+  th {
+    vertical-align: bottom;
+  }
+
+  th,
+  td {
+    padding: 0.35rem 0.5rem;
+
+    &:first-child {
+      padding-left: 0;
+    }
+  }
+
+  .dash-doar-table__value {
+    font-weight: 700;
+  }
 }
 
 .dash-share {
